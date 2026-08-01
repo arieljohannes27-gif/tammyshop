@@ -9,10 +9,9 @@ const PUBLIC_PATHS = [
   "/forgot-password",
   "/reset-password",
   "/verify-email",
-  "/open-on-phone",
+  "/drivers",
+  "/safety",
 ];
-
-const AUTH_ONLY = ["/login", "/register", "/forgot-password"];
 
 function getSecret() {
   const secret = process.env.JWT_SECRET;
@@ -36,28 +35,25 @@ export async function middleware(request: NextRequest) {
 
   if (isPublicAsset) return NextResponse.next();
 
-  const token = request.cookies.get("tammyshop_session")?.value;
+  const token = request.cookies.get("mitchellscab_session")?.value;
   let authenticated = false;
+  let role: string | null = null;
   if (token) {
     try {
-      await jwtVerify(token, getSecret());
+      const { payload } = await jwtVerify(token, getSecret());
       authenticated = true;
+      role = String(payload.role || "");
     } catch {
       authenticated = false;
     }
   }
 
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-pathname", pathname);
-
   const isPublic =
     PUBLIC_PATHS.includes(pathname) ||
-    pathname.startsWith("/shop") ||
-    pathname.startsWith("/api/storefront") ||
     pathname.startsWith("/api/auth/") ||
-    pathname.startsWith("/api/billing/webhook") ||
-    pathname.startsWith("/api/v1") ||
-    pathname.startsWith("/billing/");
+    pathname.startsWith("/api/webhooks/") ||
+    pathname.startsWith("/api/v1/health") ||
+    pathname.startsWith("/api/v1/communities");
 
   if (!authenticated && !isPublic && !pathname.startsWith("/api/auth")) {
     if (isApi) {
@@ -69,15 +65,20 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (authenticated && AUTH_ONLY.includes(pathname)) {
+  if (authenticated && (pathname === "/login" || pathname === "/register")) {
     const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
+    url.pathname =
+      role === "DRIVER"
+        ? "/driver"
+        : role === "ADMIN" || role === "SUPER_ADMIN"
+          ? "/admin"
+          : role === "DISPATCHER"
+            ? "/ops"
+            : "/customer";
     return NextResponse.redirect(url);
   }
 
-  return NextResponse.next({
-    request: { headers: requestHeaders },
-  });
+  return NextResponse.next();
 }
 
 export const config = {

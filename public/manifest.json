@@ -1,11 +1,11 @@
 {
-  "name": "TammyShop",
-  "short_name": "TammyShop",
-  "description": "Simple. Smart. Stock Control.",
-  "start_url": "/dashboard",
+  "name": "MitchellsCAB",
+  "short_name": "MitchellsCAB",
+  "description": "Community ride-hailing for Mitchells Plain",
+  "start_url": "/customer",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#635BFF",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
   "icons": [
     {
       "src": "/icon-192.png",

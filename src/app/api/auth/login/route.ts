@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { sessionExpiry, setSessionCookie, signSessionToken } from "@/lib/auth";
-import { writeAuditLog } from "@/services/audit.service";
-import { randomBytes } from "crypto";
 
 const schema = z.object({
   email: z.string().email(),
@@ -15,7 +14,7 @@ export async function POST(req: Request) {
   try {
     const body = schema.parse(await req.json());
     const user = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
-    if (!user || user.deletedAt || !user.isActive) {
+    if (!user || user.status !== "ACTIVE") {
       return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
     }
 
@@ -23,11 +22,10 @@ export async function POST(req: Request) {
     if (!ok) return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
 
     const expiresAt = sessionExpiry();
-    const refresh = randomBytes(32).toString("hex");
     const session = await prisma.session.create({
       data: {
         userId: user.id,
-        refreshTokenHash: await bcrypt.hash(refresh, 8),
+        refreshHash: await bcrypt.hash(randomBytes(32).toString("hex"), 8),
         expiresAt,
       },
     });
@@ -35,26 +33,27 @@ export async function POST(req: Request) {
     const payload = {
       sessionId: session.id,
       userId: user.id,
-      businessId: user.businessId,
       role: user.role,
       email: user.email,
+      phone: user.phone,
       fullName: user.fullName,
-      isPlatformAdmin: user.isPlatformAdmin,
+      communityId: user.communityId,
     };
 
     const token = await signSessionToken(payload, expiresAt);
     await setSessionCookie(token, expiresAt);
-    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    await writeAuditLog({
-      businessId: user.businessId,
-      userId: user.id,
-      action: "LOGIN",
-      entityType: "user",
-      entityId: user.id,
-      summary: `${user.fullName} signed in`,
-    });
 
-    return NextResponse.json({ user: payload });
+    return NextResponse.json({
+      user: payload,
+      redirect:
+        user.role === "DRIVER"
+          ? "/driver"
+          : user.role === "ADMIN" || user.role === "SUPER_ADMIN"
+            ? "/admin"
+            : user.role === "DISPATCHER"
+              ? "/ops"
+              : "/customer",
+    });
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json({ error: e.errors[0]?.message }, { status: 400 });

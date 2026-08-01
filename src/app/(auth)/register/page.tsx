@@ -3,124 +3,102 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { toast } from "sonner";
-import { Button, Card, Input, Label, Select } from "@/components/ui";
+import { Button, Card, Input, Label } from "@/components/ui";
 
 function RegisterForm() {
   const router = useRouter();
-  const params = useSearchParams();
-  const [form, setForm] = useState({
-    businessName: "",
-    fullName: "",
-    email: "",
-    phone: "",
-    password: "",
-    plan: (params.get("plan") as "STARTER" | "ADVANCED") || "STARTER",
-  });
+  const roleParam = useSearchParams().get("role");
+  const [role, setRole] = useState<"CUSTOMER" | "DRIVER">(
+    roleParam === "DRIVER" ? "DRIVER" : "CUSTOMER",
+  );
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ fullName, email, phone, password, role }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Registration failed");
-      toast.success("Account created — waiting for admin approval");
-      router.replace("/pending-approval");
+      router.push(data.redirect || "/customer");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Registration failed");
-    } finally {
+      setError(err instanceof Error ? err.message : "Failed");
       setLoading(false);
     }
   }
 
   return (
-    <Card elevated className="w-full max-w-lg">
-      <div className="mb-6 text-center">
-        <Link href="/" className="inline-flex items-center gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary font-bold text-white">T</div>
-          <span className="text-xl font-bold">TammyShop</span>
-        </Link>
-        <h1 className="mt-4 text-2xl font-bold">Create your shop</h1>
-        <p className="mt-1 text-sm text-text-secondary">Create your account, then pay to unlock TammyShop</p>
-      </div>
-      <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Label>Business name</Label>
-          <Input
-            className="mt-1.5"
-            value={form.businessName}
-            onChange={(e) => setForm({ ...form, businessName: e.target.value })}
-            required
-          />
+    <div className="cab-gradient flex min-h-dvh items-center justify-center px-4 py-10">
+      <Card elevated className="w-full max-w-md p-6">
+        <h1 className="text-2xl font-bold text-white">Create account</h1>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {(["CUSTOMER", "DRIVER"] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setRole(r)}
+              className={`rounded-xl border px-3 py-3 text-sm font-medium ${
+                role === r ? "border-primary bg-primary/20 text-white" : "border-border text-text-secondary"
+              }`}
+            >
+              {r === "CUSTOMER" ? "I need a ride" : "I want to drive"}
+            </button>
+          ))}
         </div>
-        <div>
-          <Label>Your name</Label>
-          <Input className="mt-1.5" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} required />
-        </div>
-        <div>
-          <Label>Phone</Label>
-          <Input className="mt-1.5" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-        </div>
-        <div className="sm:col-span-2">
-          <Label>Email</Label>
-          <Input
-            type="email"
-            className="mt-1.5"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-            required
-          />
-        </div>
-        <div>
-          <Label>Password</Label>
-          <Input
-            type="password"
-            className="mt-1.5"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            required
-            minLength={8}
-          />
-        </div>
-        <div>
-          <Label>Preferred plan</Label>
-          <Select
-            className="mt-1.5"
-            value={form.plan}
-            onChange={(e) => setForm({ ...form, plan: e.target.value as typeof form.plan })}
-          >
-            <option value="STARTER">Starter — R50/mo</option>
-            <option value="ADVANCED">Advanced — R119/mo</option>
-          </Select>
-        </div>
-        <div className="sm:col-span-2">
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Creating..." : "Create account & continue to payment"}
+        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+          <div>
+            <Label>Full name</Label>
+            <Input className="mt-1" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+          </div>
+          <div>
+            <Label>Email</Label>
+            <Input className="mt-1" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          <div>
+            <Label>Phone</Label>
+            <Input className="mt-1" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </div>
+          <div>
+            <Label>Password</Label>
+            <Input
+              className="mt-1"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={8}
+              required
+            />
+          </div>
+          {error && <p className="text-sm text-danger">{error}</p>}
+          <Button className="w-full" size="lg" disabled={loading}>
+            {loading ? "Creating…" : "Create account"}
           </Button>
-        </div>
-      </form>
-      <p className="mt-6 text-center text-sm text-text-secondary">
-        Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-primary hover:underline">
-          Login
-        </Link>
-      </p>
-    </Card>
+        </form>
+        <p className="mt-4 text-center text-sm text-text-secondary">
+          Have an account?{" "}
+          <Link href="/login" className="text-primary">
+            Log in
+          </Link>
+        </p>
+      </Card>
+    </div>
   );
 }
 
 export default function RegisterPage() {
   return (
-    <div className="gradient-hero flex min-h-dvh items-center justify-center px-4 py-10">
-      <Suspense>
-        <RegisterForm />
-      </Suspense>
-    </div>
+    <Suspense>
+      <RegisterForm />
+    </Suspense>
   );
 }

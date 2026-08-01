@@ -9,672 +9,602 @@ datasource db {
 }
 
 enum UserRole {
-  OWNER
-  MANAGER
-  EMPLOYEE
+  CUSTOMER
+  DRIVER
+  DISPATCHER
+  SUPPORT
+  ADMIN
+  SUPER_ADMIN
 }
 
-enum ApprovalStatus {
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum DriverStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum DocumentType {
+  LICENCE
+  PDP
+  ID
+  VEHICLE_REG
+  VEHICLE_PHOTO
+}
+
+enum DocumentReviewStatus {
   PENDING
   APPROVED
   REJECTED
 }
 
-enum SubscriptionPlan {
-  FREE
-  STARTER
-  ADVANCED
+enum PaymentMethod {
+  CASH
+  PAYFAST
 }
 
-enum SubscriptionStatus {
-  TRIALING
-  ACTIVE
-  PAST_DUE
-  CANCELLED
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum TripStatus {
+  REQUESTED
+  SEARCHING
+  ACCEPTED
+  DRIVER_EN_ROUTE
+  DRIVER_ARRIVED
+  IN_PROGRESS
+  COMPLETED
+  PAID
+  RATED
+  CANCELLED_BY_CUSTOMER
+  CANCELLED_BY_DRIVER
+  CANCELLED_BY_DISPATCH
+  CANCELLED_TIMEOUT
+  FAILED_PAYMENT
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
   EXPIRED
 }
 
-enum PaymentMethod {
-  CASH
-  CARD
-  EFT
-  SPLIT
-  OTHER
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  PAID
+  REJECTED
 }
 
-enum SaleStatus {
-  COMPLETED
-  REFUNDED
-  PARTIALLY_REFUNDED
-  VOIDED
-}
-
-enum PurchaseOrderStatus {
-  DRAFT
-  SENT
-  PARTIAL
-  RECEIVED
-  CANCELLED
-}
-
-enum StockMovementType {
-  STOCK_IN
-  STOCK_OUT
-  SALE
-  RETURN
-  DAMAGED
-  TRANSFER
-  ADJUSTMENT
-  PURCHASE
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
 }
 
 enum NotificationType {
-  LOW_STOCK
-  OUT_OF_STOCK
-  SUBSCRIPTION_EXPIRY
-  LARGE_SALE
-  PURCHASE_RECEIVED
-  DAILY_SUMMARY
   SYSTEM
+  TRIP
+  PAYMENT
+  DOCUMENT
+  SUPPORT
 }
 
-enum AuditAction {
-  CREATE
-  UPDATE
-  DELETE
-  LOGIN
-  LOGOUT
-  SALE
-  REFUND
-  STOCK_MOVEMENT
-  IMPORT
-  EXPORT
-  SETTINGS
-  BILLING
+model Community {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  city        String   @default("Cape Town")
+  province    String   @default("Western Cape")
+  countryCode String   @default("ZA") @map("country_code")
+  isActive    Boolean  @default(true) @map("is_active")
+  centerLat   Float    @map("center_lat")
+  centerLng   Float    @map("center_lng")
+  radiusKm    Float    @default(12) @map("radius_km")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  farePolicies FarePolicy[]
+  users        User[]
+  drivers      DriverProfile[]
+  trips        Trip[]
+  tripRequests TripRequest[]
+  promotions   Promotion[]
+
+  @@map("communities")
 }
 
-enum OrderChannel {
-  ONLINE
-  POS
-}
+model FarePolicy {
+  id              String    @id @default(uuid())
+  communityId     String    @map("community_id")
+  name            String    @default("Standard")
+  currencyCode    String    @default("ZAR") @map("currency_code")
+  baseFareCents   Int       @map("base_fare_cents")
+  perKmCents      Int       @map("per_km_cents")
+  perMinuteCents  Int       @map("per_minute_cents")
+  minimumCents    Int       @map("minimum_cents")
+  commissionBps   Int       @default(1000) @map("commission_bps") // 1000 = 10%
+  isActive        Boolean   @default(true) @map("is_active")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
-enum OrderStatus {
-  PENDING
-  CONFIRMED
-  PAID
-  FULFILLING
-  COMPLETED
-  CANCELLED
-  REFUNDED
-}
+  community Community @relation(fields: [communityId], references: [id])
 
-model Business {
-  id              String   @id @default(uuid())
-  name            String
-  slug            String   @unique
-  email           String?
-  phone           String?
-  address         String?
-  city            String?
-  province        String?
-  postalCode      String?  @map("postal_code")
-  countryCode     String   @default("ZA") @map("country_code")
-  currencyCode    String   @default("ZAR") @map("currency_code")
-  vatNumber       String?  @map("vat_number")
-  logoUrl         String?  @map("logo_url")
-  timezone        String   @default("Africa/Johannesburg")
-  language        String   @default("en")
-  vatEnabled      Boolean  @default(true) @map("vat_enabled")
-  vatRate         Decimal  @default(15) @map("vat_rate") @db.Decimal(5, 2)
-  approvalStatus  ApprovalStatus @default(PENDING) @map("approval_status")
-  approvedAt      DateTime? @map("approved_at")
-  approvedById    String?  @map("approved_by_id")
-  rejectionReason String?  @map("rejection_reason")
-  /// Next POS invoice sequence value (incremented atomically per sale)
-  nextInvoiceNumber Int     @default(0) @map("next_invoice_number")
-  /// Next online commerce order number sequence
-  nextOrderNumber   Int     @default(0) @map("next_order_number")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
-  deletedAt       DateTime? @map("deleted_at")
-
-  users           User[]
-  subscription    Subscription?
-  categories      Category[]
-  brands          Brand[]
-  units           Unit[]
-  products        Product[]
-  suppliers       Supplier[]
-  customers       Customer[]
-  sales           Sale[]
-  orders          Order[]
-  apiKeys         ApiKey[]
-  purchaseOrders  PurchaseOrder[]
-  stockMovements  StockMovement[]
-  notifications   Notification[]
-  auditLogs       AuditLog[]
-  settings        BusinessSetting?
-  coupons         Coupon[]
-  shoppingLists   ShoppingList[]
-
-  @@map("businesses")
+  @@index([communityId, isActive])
+  @@map("fare_policies")
 }
 
 model User {
-  id             String    @id @default(uuid())
-  businessId     String    @map("business_id")
-  email          String    @unique
-  phone          String?
-  passwordHash   String    @map("password_hash")
-  fullName       String    @map("full_name")
-  role           UserRole  @default(EMPLOYEE)
-  isPlatformAdmin Boolean  @default(false) @map("is_platform_admin")
-  avatarUrl      String?   @map("avatar_url")
-  isActive       Boolean   @default(true) @map("is_active")
-  emailVerified  Boolean   @default(false) @map("email_verified")
-  verifyToken    String?   @map("verify_token")
-  resetToken     String?   @map("reset_token")
-  resetExpires   DateTime? @map("reset_expires")
-  lastLoginAt    DateTime? @map("last_login_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
-  deletedAt      DateTime? @map("deleted_at")
+  id           String     @id @default(uuid())
+  communityId  String?    @map("community_id")
+  email        String?    @unique
+  phone        String?    @unique
+  passwordHash String     @map("password_hash")
+  fullName     String     @map("full_name")
+  role         UserRole
+  status       UserStatus @default(ACTIVE)
+  avatarUrl    String?    @map("avatar_url")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  phoneVerified Boolean   @default(false) @map("phone_verified")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  business       Business  @relation(fields: [businessId], references: [id])
-  sessions       Session[]
-  auditLogs      AuditLog[]
-  sales          Sale[]    @relation("SaleCashier")
-  notifications  Notification[]
+  community         Community?         @relation(fields: [communityId], references: [id])
+  sessions          Session[]
+  customerProfile   CustomerProfile?
+  driverProfile     DriverProfile?
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+  supportTickets    SupportTicket[]    @relation("TicketOpener")
+  assignedTickets   SupportTicket[]    @relation("TicketAssignee")
+  tripMessages      TripMessage[]
+  ratingsGiven      Rating[]           @relation("RatingsGiven")
+  ratingsReceived   Rating[]           @relation("RatingsReceived")
 
-  @@index([businessId])
+  @@index([role, status])
   @@map("users")
 }
 
 model Session {
-  id               String    @id @default(uuid())
-  userId           String    @map("user_id")
-  refreshTokenHash String    @map("refresh_token_hash")
-  deviceInfo       String?   @map("device_info")
-  ipAddress        String?   @map("ip_address")
-  expiresAt        DateTime  @map("expires_at")
-  lastActiveAt     DateTime  @default(now()) @map("last_active_at")
-  revokedAt        DateTime? @map("revoked_at")
-  createdAt        DateTime  @default(now()) @map("created_at")
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  refreshHash  String?   @map("refresh_hash")
+  expiresAt    DateTime  @map("expires_at")
+  lastActiveAt DateTime  @default(now()) @map("last_active_at")
+  revokedAt    DateTime? @map("revoked_at")
+  userAgent    String?   @map("user_agent")
+  ipAddress    String?   @map("ip_address")
+  createdAt    DateTime  @default(now()) @map("created_at")
 
-  user             User      @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("sessions")
 }
 
-model Subscription {
-  id                   String             @id @default(uuid())
-  businessId           String             @unique @map("business_id")
-  plan                 SubscriptionPlan   @default(FREE)
-  status               SubscriptionStatus @default(TRIALING)
-  /// PayFast pf_payment_id (column name retained for backwards compatibility)
-  stripeCustomerId     String?            @map("stripe_customer_id")
-  /// PayFast subscription token (column name retained for backwards compatibility)
-  stripeSubscriptionId String?            @map("stripe_subscription_id")
-  stripePriceId        String?            @map("stripe_price_id")
-  currentPeriodStart   DateTime?          @map("current_period_start")
-  currentPeriodEnd     DateTime?          @map("current_period_end")
-  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
-  cancelledAt          DateTime?          @map("cancelled_at")
-  trialEndsAt          DateTime?          @map("trial_ends_at")
-  createdAt            DateTime           @default(now()) @map("created_at")
-  updatedAt            DateTime           @updatedAt @map("updated_at")
+model CustomerProfile {
+  id                   String  @id @default(uuid())
+  userId               String  @unique @map("user_id")
+  emergencyName        String? @map("emergency_name")
+  emergencyPhone       String? @map("emergency_phone")
+  defaultPaymentMethod PaymentMethod @default(CASH) @map("default_payment_method")
 
-  business             Business           @relation(fields: [businessId], references: [id])
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  favouriteLocations  FavouriteLocation[]
+  tripRequests        TripRequest[]
+  trips               Trip[]               @relation("CustomerTrips")
 
-  @@map("subscriptions")
+  @@map("customer_profiles")
 }
 
-model Category {
-  id          String    @id @default(uuid())
-  businessId  String    @map("business_id")
-  name        String
-  description String?
-  color       String?
-  sortOrder   Int       @default(0) @map("sort_order")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  deletedAt   DateTime? @map("deleted_at")
-
-  business    Business  @relation(fields: [businessId], references: [id])
-  products    Product[]
-
-  @@unique([businessId, name])
-  @@map("categories")
-}
-
-model Brand {
-  id         String    @id @default(uuid())
-  businessId String    @map("business_id")
-  name       String
-  createdAt  DateTime  @default(now()) @map("created_at")
-  deletedAt  DateTime? @map("deleted_at")
-
-  business   Business  @relation(fields: [businessId], references: [id])
-  products   Product[]
-
-  @@unique([businessId, name])
-  @@map("brands")
-}
-
-model Unit {
+model FavouriteLocation {
   id         String   @id @default(uuid())
-  businessId String   @map("business_id")
-  name       String
-  abbreviation String
+  customerId String   @map("customer_id")
+  label      String
+  address    String
+  lat        Float
+  lng        Float
   createdAt  DateTime @default(now()) @map("created_at")
 
-  business   Business @relation(fields: [businessId], references: [id])
-  products   Product[]
+  customer CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
-  @@unique([businessId, name])
-  @@map("units")
+  @@index([customerId])
+  @@map("favourite_locations")
 }
 
-model Product {
-  id              String    @id @default(uuid())
-  businessId      String    @map("business_id")
-  categoryId      String?   @map("category_id")
-  brandId         String?   @map("brand_id")
-  unitId          String?   @map("unit_id")
-  supplierId      String?   @map("supplier_id")
-  name            String
-  description     String?
-  sku             String?
-  barcode         String?
-  qrCode          String?   @map("qr_code")
-  imageUrl        String?   @map("image_url")
-  costPriceCents  Int       @default(0) @map("cost_price_cents")
-  sellPriceCents  Int       @default(0) @map("sell_price_cents")
-  vatInclusive    Boolean   @default(true) @map("vat_inclusive")
-  quantity        Decimal   @default(0) @db.Decimal(14, 3)
-  minStock        Decimal   @default(5) @map("min_stock") @db.Decimal(14, 3)
-  maxStock        Decimal?  @map("max_stock") @db.Decimal(14, 3)
-  location        String?
-  expiryDate      DateTime? @map("expiry_date")
-  batchNumber     String?   @map("batch_number")
-  notes           String?
-  isActive        Boolean   @default(true) @map("is_active")
-  isArchived      Boolean   @default(false) @map("is_archived")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
-  deletedAt       DateTime? @map("deleted_at")
+model DriverProfile {
+  id              String       @id @default(uuid())
+  userId          String       @unique @map("user_id")
+  communityId     String       @map("community_id")
+  status          DriverStatus @default(PENDING)
+  rejectionReason String?      @map("rejection_reason")
+  isOnline        Boolean      @default(false) @map("is_online")
+  ratingAvg       Float        @default(5) @map("rating_avg")
+  ratingCount     Int          @default(0) @map("rating_count")
+  lastLat         Float?       @map("last_lat")
+  lastLng         Float?       @map("last_lng")
+  lastLocationAt  DateTime?    @map("last_location_at")
+  approvedAt      DateTime?    @map("approved_at")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
 
-  business        Business  @relation(fields: [businessId], references: [id])
-  category        Category? @relation(fields: [categoryId], references: [id])
-  brand           Brand?    @relation(fields: [brandId], references: [id])
-  unit            Unit?     @relation(fields: [unitId], references: [id])
-  supplier        Supplier? @relation(fields: [supplierId], references: [id])
-  saleItems       SaleItem[]
-  orderItems      OrderItem[]
-  purchaseItems   PurchaseItem[]
-  stockMovements  StockMovement[]
-  shoppingListItems ShoppingListItem[]
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community    Community        @relation(fields: [communityId], references: [id])
+  vehicles     Vehicle[]
+  documents    DriverDocument[]
+  trips        Trip[]           @relation("DriverTrips")
+  offers       DispatchOffer[]
+  wallet       Wallet?
+  commissions  Commission[]
+  withdrawals  WithdrawalRequest[]
 
-  @@unique([businessId, sku])
-  @@unique([businessId, barcode])
-  @@index([businessId, name])
-  @@index([businessId, isArchived, isActive])
-  @@map("products")
+  @@index([communityId, status, isOnline])
+  @@map("driver_profiles")
 }
 
-model Supplier {
-  id                 String    @id @default(uuid())
-  businessId         String    @map("business_id")
-  name               String
-  contactName        String?   @map("contact_name")
-  email              String?
-  phone              String?
-  address            String?
-  city               String?
-  notes              String?
-  outstandingBalanceCents Int  @default(0) @map("outstanding_balance_cents")
-  leadTimeDays       Int       @default(3) @map("lead_time_days")
-  isActive           Boolean   @default(true) @map("is_active")
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
-  deletedAt          DateTime? @map("deleted_at")
+model Vehicle {
+  id           String   @id @default(uuid())
+  driverId     String   @map("driver_id")
+  make         String
+  model        String
+  colour       String
+  plateNumber  String   @map("plate_number")
+  year         Int?
+  isActive     Boolean  @default(true) @map("is_active")
+  photoUrl     String?  @map("photo_url")
+  createdAt    DateTime @default(now()) @map("created_at")
 
-  business           Business  @relation(fields: [businessId], references: [id])
-  products           Product[]
-  purchaseOrders     PurchaseOrder[]
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  trips  Trip[]
 
-  @@index([businessId])
-  @@map("suppliers")
+  @@index([driverId])
+  @@map("vehicles")
 }
 
-model Customer {
-  id              String    @id @default(uuid())
-  businessId      String    @map("business_id")
-  name            String
-  email           String?
-  phone           String?
-  address         String?
-  loyaltyPoints   Int       @default(0) @map("loyalty_points")
-  notes           String?
-  totalSpentCents Int       @default(0) @map("total_spent_cents")
-  isActive        Boolean   @default(true) @map("is_active")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
-  deletedAt       DateTime? @map("deleted_at")
+model DriverDocument {
+  id           String               @id @default(uuid())
+  driverId     String               @map("driver_id")
+  type         DocumentType
+  storagePath  String               @map("storage_path")
+  fileName     String               @map("file_name")
+  status       DocumentReviewStatus @default(PENDING)
+  reviewNote   String?              @map("review_note")
+  reviewedAt   DateTime?            @map("reviewed_at")
+  reviewedById String?              @map("reviewed_by_id")
+  expiresAt    DateTime?            @map("expires_at")
+  createdAt    DateTime             @default(now()) @map("created_at")
 
-  business        Business  @relation(fields: [businessId], references: [id])
-  sales           Sale[]
-  orders          Order[]
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
-  @@index([businessId])
-  @@map("customers")
+  @@index([driverId, status])
+  @@map("driver_documents")
 }
 
-/// Storefront / integration API keys (hashed). Prefix shown in Admin only.
-model ApiKey {
-  id         String    @id @default(uuid())
-  businessId String    @map("business_id")
-  name       String
-  keyPrefix  String    @map("key_prefix")
-  keyHash    String    @unique @map("key_hash")
-  /// JSON array of scopes e.g. ["catalog:read","orders:write"]
-  scopes     Json      @default("[]")
-  lastUsedAt DateTime? @map("last_used_at")
-  revokedAt  DateTime? @map("revoked_at")
-  createdAt  DateTime  @default(now()) @map("created_at")
+model TripRequest {
+  id                   String        @id @default(uuid())
+  communityId          String        @map("community_id")
+  customerId           String        @map("customer_id")
+  status               TripStatus    @default(REQUESTED)
+  paymentMethod        PaymentMethod @map("payment_method")
+  pickupAddress        String        @map("pickup_address")
+  pickupLat            Float         @map("pickup_lat")
+  pickupLng            Float         @map("pickup_lng")
+  dropoffAddress       String        @map("dropoff_address")
+  dropoffLat           Float         @map("dropoff_lat")
+  dropoffLng           Float         @map("dropoff_lng")
+  distanceMeters       Int           @map("distance_meters")
+  durationSeconds      Int           @map("duration_seconds")
+  estimatedFareCents   Int           @map("estimated_fare_cents")
+  promoCode            String?       @map("promo_code")
+  discountCents        Int           @default(0) @map("discount_cents")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  expiresAt            DateTime      @map("expires_at")
 
-  business   Business  @relation(fields: [businessId], references: [id])
+  community Community       @relation(fields: [communityId], references: [id])
+  customer  CustomerProfile @relation(fields: [customerId], references: [id])
+  trip      Trip?
+  offers    DispatchOffer[]
 
-  @@index([businessId])
-  @@map("api_keys")
+  @@index([communityId, status])
+  @@index([customerId])
+  @@map("trip_requests")
 }
 
-/// Online (and future channel) orders — additive alongside POS Sale.
-model Order {
-  id             String       @id @default(uuid())
-  businessId     String       @map("business_id")
-  customerId     String?      @map("customer_id")
-  channel        OrderChannel @default(ONLINE)
-  status         OrderStatus  @default(PENDING)
-  orderNumber    String       @map("order_number")
-  idempotencyKey String?      @map("idempotency_key")
-  subtotalCents  Int          @map("subtotal_cents")
-  discountCents  Int          @default(0) @map("discount_cents")
-  taxCents       Int          @default(0) @map("tax_cents")
-  totalCents     Int          @map("total_cents")
-  currencyCode   String       @default("ZAR") @map("currency_code")
-  customerEmail  String?      @map("customer_email")
-  customerName   String?      @map("customer_name")
-  customerPhone  String?      @map("customer_phone")
-  notes          String?
-  metadata       Json?
-  confirmedAt    DateTime?    @map("confirmed_at")
-  cancelledAt    DateTime?    @map("cancelled_at")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @updatedAt @map("updated_at")
+model DispatchOffer {
+  id            String      @id @default(uuid())
+  tripRequestId String      @map("trip_request_id")
+  driverId      String      @map("driver_id")
+  status        OfferStatus @default(PENDING)
+  offeredAt     DateTime    @default(now()) @map("offered_at")
+  expiresAt     DateTime    @map("expires_at")
+  respondedAt   DateTime?   @map("responded_at")
 
-  business       Business     @relation(fields: [businessId], references: [id])
-  customer       Customer?    @relation(fields: [customerId], references: [id])
-  items          OrderItem[]
+  tripRequest TripRequest   @relation(fields: [tripRequestId], references: [id], onDelete: Cascade)
+  driver      DriverProfile @relation(fields: [driverId], references: [id])
 
-  @@unique([businessId, orderNumber])
-  @@unique([businessId, idempotencyKey])
-  @@index([businessId, createdAt])
-  @@index([businessId, status])
-  @@map("orders")
+  @@unique([tripRequestId, driverId])
+  @@index([driverId, status])
+  @@map("dispatch_offers")
 }
 
-model OrderItem {
-  id             String  @id @default(uuid())
-  orderId        String  @map("order_id")
-  productId      String  @map("product_id")
-  productName    String  @map("product_name")
-  quantity       Decimal @db.Decimal(14, 3)
-  unitPriceCents Int     @map("unit_price_cents")
-  discountCents  Int     @default(0) @map("discount_cents")
-  totalCents     Int     @map("total_cents")
+model Trip {
+  id                 String        @id @default(uuid())
+  communityId        String        @map("community_id")
+  requestId          String        @unique @map("request_id")
+  customerId         String        @map("customer_id")
+  driverId           String?       @map("driver_id")
+  vehicleId          String?       @map("vehicle_id")
+  status             TripStatus    @default(SEARCHING)
+  paymentMethod      PaymentMethod @map("payment_method")
+  pickupAddress      String        @map("pickup_address")
+  pickupLat          Float         @map("pickup_lat")
+  pickupLng          Float         @map("pickup_lng")
+  dropoffAddress     String        @map("dropoff_address")
+  dropoffLat         Float         @map("dropoff_lat")
+  dropoffLng         Float         @map("dropoff_lng")
+  distanceMeters     Int           @map("distance_meters")
+  durationSeconds    Int           @map("duration_seconds")
+  fareCents          Int           @map("fare_cents")
+  discountCents      Int           @default(0) @map("discount_cents")
+  commissionBps      Int           @default(1000) @map("commission_bps")
+  reassignCount      Int           @default(0) @map("reassign_count")
+  cancelReason       String?       @map("cancel_reason")
+  acceptedAt         DateTime?     @map("accepted_at")
+  enRouteAt          DateTime?     @map("en_route_at")
+  arrivedAt          DateTime?     @map("arrived_at")
+  startedAt          DateTime?     @map("started_at")
+  completedAt        DateTime?     @map("completed_at")
+  paidAt             DateTime?     @map("paid_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
 
-  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product        Product @relation(fields: [productId], references: [id])
+  community  Community        @relation(fields: [communityId], references: [id])
+  request    TripRequest      @relation(fields: [requestId], references: [id])
+  customer   CustomerProfile  @relation("CustomerTrips", fields: [customerId], references: [id])
+  driver     DriverProfile?   @relation("DriverTrips", fields: [driverId], references: [id])
+  vehicle    Vehicle?         @relation(fields: [vehicleId], references: [id])
+  events     TripEvent[]
+  messages   TripMessage[]
+  payments   Payment[]
+  commission Commission?
+  ratings    Rating[]
 
-  @@index([orderId])
-  @@map("order_items")
+  @@index([communityId, status])
+  @@index([driverId, status])
+  @@index([customerId, createdAt])
+  @@map("trips")
 }
 
-model Sale {
-  id              String        @id @default(uuid())
-  businessId      String        @map("business_id")
-  customerId      String?       @map("customer_id")
-  cashierId       String?       @map("cashier_id")
-  invoiceNumber   String        @map("invoice_number")
-  status          SaleStatus    @default(COMPLETED)
-  paymentMethod   PaymentMethod @default(CASH) @map("payment_method")
-  subtotalCents   Int           @map("subtotal_cents")
-  discountCents   Int           @default(0) @map("discount_cents")
-  discountPercent Decimal       @default(0) @map("discount_percent") @db.Decimal(5, 2)
-  taxCents        Int           @default(0) @map("tax_cents")
-  totalCents      Int           @map("total_cents")
-  costCents       Int           @default(0) @map("cost_cents")
-  profitCents     Int           @default(0) @map("profit_cents")
-  cashReceivedCents Int?        @map("cash_received_cents")
-  changeCents     Int?          @map("change_cents")
-  splitDetails    Json?         @map("split_details")
-  couponCode      String?       @map("coupon_code")
-  notes           String?
-  receiptEmail    String?       @map("receipt_email")
-  refundedCents   Int           @default(0) @map("refunded_cents")
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
+model TripEvent {
+  id        String     @id @default(uuid())
+  tripId    String     @map("trip_id")
+  status    TripStatus
+  note      String?
+  actorId   String?    @map("actor_id")
+  createdAt DateTime   @default(now()) @map("created_at")
 
-  business        Business      @relation(fields: [businessId], references: [id])
-  customer        Customer?     @relation(fields: [customerId], references: [id])
-  cashier         User?         @relation("SaleCashier", fields: [cashierId], references: [id])
-  items           SaleItem[]
-  payments        Payment[]
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
-  @@unique([businessId, invoiceNumber])
-  @@index([businessId, createdAt(sort: Desc)])
-  @@map("sales")
+  @@index([tripId, createdAt])
+  @@map("trip_events")
 }
 
-model SaleItem {
-  id             String  @id @default(uuid())
-  saleId         String  @map("sale_id")
-  productId      String  @map("product_id")
-  productName    String  @map("product_name")
-  quantity       Decimal @db.Decimal(14, 3)
-  unitPriceCents Int     @map("unit_price_cents")
-  costPriceCents Int     @map("cost_price_cents")
-  discountCents  Int     @default(0) @map("discount_cents")
-  taxCents       Int     @default(0) @map("tax_cents")
-  totalCents     Int     @map("total_cents")
-  profitCents    Int     @default(0) @map("profit_cents")
+model TripMessage {
+  id        String   @id @default(uuid())
+  tripId    String   @map("trip_id")
+  senderId  String   @map("sender_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
 
-  sale           Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  product        Product @relation(fields: [productId], references: [id])
+  trip   Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id])
 
-  @@index([saleId])
-  @@index([productId])
-  @@map("sale_items")
+  @@index([tripId, createdAt])
+  @@map("trip_messages")
 }
 
 model Payment {
-  id            String        @id @default(uuid())
-  saleId        String        @map("sale_id")
-  method        PaymentMethod
-  amountCents   Int           @map("amount_cents")
-  reference     String?
-  createdAt     DateTime      @default(now()) @map("created_at")
+  id              String        @id @default(uuid())
+  tripId          String        @map("trip_id")
+  method          PaymentMethod
+  status          PaymentStatus @default(PENDING)
+  amountCents     Int           @map("amount_cents")
+  currencyCode    String        @default("ZAR") @map("currency_code")
+  payfastPaymentId String?      @map("payfast_payment_id")
+  payfastToken    String?       @map("payfast_token")
+  metadata        Json?
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
 
-  sale          Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
+  @@index([tripId, status])
   @@map("payments")
 }
 
-model PurchaseOrder {
-  id              String              @id @default(uuid())
-  businessId      String              @map("business_id")
-  supplierId      String              @map("supplier_id")
-  orderNumber     String              @map("order_number")
-  status          PurchaseOrderStatus @default(DRAFT)
-  subtotalCents   Int                 @default(0) @map("subtotal_cents")
-  taxCents        Int                 @default(0) @map("tax_cents")
-  totalCents      Int                 @default(0) @map("total_cents")
-  notes           String?
-  expectedAt      DateTime?           @map("expected_at")
-  receivedAt      DateTime?           @map("received_at")
-  createdAt       DateTime            @default(now()) @map("created_at")
-  updatedAt       DateTime            @updatedAt @map("updated_at")
+model Commission {
+  id          String   @id @default(uuid())
+  tripId      String   @unique @map("trip_id")
+  driverId    String   @map("driver_id")
+  rateBps     Int      @map("rate_bps")
+  fareCents   Int      @map("fare_cents")
+  amountCents Int      @map("amount_cents")
+  createdAt   DateTime @default(now()) @map("created_at")
 
-  business        Business            @relation(fields: [businessId], references: [id])
-  supplier        Supplier            @relation(fields: [supplierId], references: [id])
-  items           PurchaseItem[]
+  trip   Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  driver DriverProfile @relation(fields: [driverId], references: [id])
 
-  @@unique([businessId, orderNumber])
-  @@index([businessId, status])
-  @@map("purchase_orders")
+  @@index([driverId, createdAt])
+  @@map("commissions")
 }
 
-model PurchaseItem {
-  id                String  @id @default(uuid())
-  purchaseOrderId   String  @map("purchase_order_id")
-  productId         String  @map("product_id")
-  productName       String  @map("product_name")
-  quantityOrdered   Decimal @map("quantity_ordered") @db.Decimal(14, 3)
-  quantityReceived  Decimal @default(0) @map("quantity_received") @db.Decimal(14, 3)
-  unitCostCents     Int     @map("unit_cost_cents")
-  totalCents        Int     @map("total_cents")
+model Wallet {
+  id             String   @id @default(uuid())
+  driverId       String   @unique @map("driver_id")
+  availableCents Int      @default(0) @map("available_cents")
+  pendingCents   Int      @default(0) @map("pending_cents")
+  currencyCode   String   @default("ZAR") @map("currency_code")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
-  purchaseOrder     PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  product           Product       @relation(fields: [productId], references: [id])
+  driver  DriverProfile       @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  entries WalletLedgerEntry[]
 
-  @@map("purchase_items")
+  @@map("wallets")
 }
 
-model StockMovement {
-  id            String            @id @default(uuid())
-  businessId    String            @map("business_id")
-  productId     String            @map("product_id")
-  type          StockMovementType
-  quantity      Decimal           @db.Decimal(14, 3)
-  quantityAfter Decimal           @map("quantity_after") @db.Decimal(14, 3)
-  unitCostCents Int               @default(0) @map("unit_cost_cents")
-  reference     String?
-  notes         String?
-  fromLocation  String?           @map("from_location")
-  toLocation    String?           @map("to_location")
-  actorUserId   String?           @map("actor_user_id")
-  createdAt     DateTime          @default(now()) @map("created_at")
+model WalletLedgerEntry {
+  id          String   @id @default(uuid())
+  walletId    String   @map("wallet_id")
+  tripId      String?  @map("trip_id")
+  type        String
+  amountCents Int      @map("amount_cents")
+  balanceAfter Int     @map("balance_after")
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at")
 
-  business      Business          @relation(fields: [businessId], references: [id])
-  product       Product           @relation(fields: [productId], references: [id])
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
 
-  @@index([businessId, createdAt(sort: Desc)])
-  @@index([productId, createdAt(sort: Desc)])
-  @@map("stock_movements")
+  @@index([walletId, createdAt])
+  @@map("wallet_ledger_entries")
 }
 
-model Coupon {
-  id              String    @id @default(uuid())
-  businessId      String    @map("business_id")
-  code            String
-  description     String?
-  discountPercent Decimal?  @map("discount_percent") @db.Decimal(5, 2)
-  discountCents   Int?      @map("discount_cents")
-  minPurchaseCents Int?     @map("min_purchase_cents")
-  maxUses         Int?      @map("max_uses")
-  usedCount       Int       @default(0) @map("used_count")
-  isActive        Boolean   @default(true) @map("is_active")
-  expiresAt       DateTime? @map("expires_at")
-  createdAt       DateTime  @default(now()) @map("created_at")
+model WithdrawalRequest {
+  id          String           @id @default(uuid())
+  driverId    String           @map("driver_id")
+  amountCents Int              @map("amount_cents")
+  status      WithdrawalStatus @default(PENDING)
+  note        String?
+  processedAt DateTime?        @map("processed_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
 
-  business        Business  @relation(fields: [businessId], references: [id])
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
-  @@unique([businessId, code])
-  @@map("coupons")
+  @@index([driverId, status])
+  @@map("withdrawal_requests")
 }
 
-model ShoppingList {
-  id              String   @id @default(uuid())
-  businessId      String   @map("business_id")
-  name            String
-  estimatedCents  Int      @default(0) @map("estimated_cents")
-  generatedAt     DateTime @default(now()) @map("generated_at")
-  notes           String?
+model Rating {
+  id         String   @id @default(uuid())
+  tripId     String   @map("trip_id")
+  fromUserId String   @map("from_user_id")
+  toUserId   String   @map("to_user_id")
+  stars      Int
+  comment    String?
+  createdAt  DateTime @default(now()) @map("created_at")
 
-  business        Business @relation(fields: [businessId], references: [id])
-  items           ShoppingListItem[]
+  trip     Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  fromUser User @relation("RatingsGiven", fields: [fromUserId], references: [id])
+  toUser   User @relation("RatingsReceived", fields: [toUserId], references: [id])
 
-  @@map("shopping_lists")
+  @@unique([tripId, fromUserId])
+  @@map("ratings")
 }
 
-model ShoppingListItem {
-  id             String  @id @default(uuid())
-  shoppingListId String  @map("shopping_list_id")
-  productId      String  @map("product_id")
-  productName    String  @map("product_name")
-  quantity       Decimal @db.Decimal(14, 3)
-  unitCostCents  Int     @map("unit_cost_cents")
-  totalCents     Int     @map("total_cents")
-  reason         String?
+model SupportTicket {
+  id           String       @id @default(uuid())
+  openerId     String       @map("opener_id")
+  assigneeId   String?      @map("assignee_id")
+  tripId       String?      @map("trip_id")
+  subject      String
+  status       TicketStatus @default(OPEN)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
 
-  shoppingList   ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
-  product        Product      @relation(fields: [productId], references: [id])
+  opener   User                   @relation("TicketOpener", fields: [openerId], references: [id])
+  assignee User?                  @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  messages SupportTicketMessage[]
 
-  @@map("shopping_list_items")
+  @@index([status, createdAt])
+  @@map("support_tickets")
+}
+
+model SupportTicketMessage {
+  id        String   @id @default(uuid())
+  ticketId  String   @map("ticket_id")
+  senderId  String   @map("sender_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_ticket_messages")
 }
 
 model Notification {
-  id         String           @id @default(uuid())
-  businessId String           @map("business_id")
-  userId     String?          @map("user_id")
-  type       NotificationType
-  title      String
-  message    String
-  isRead     Boolean          @default(false) @map("is_read")
-  link       String?
-  metadata   Json?
-  createdAt  DateTime         @default(now()) @map("created_at")
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  type      NotificationType @default(SYSTEM)
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
 
-  business   Business         @relation(fields: [businessId], references: [id])
-  user       User?            @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([businessId, isRead, createdAt(sort: Desc)])
+  @@index([userId, isRead])
   @@map("notifications")
 }
 
-model AuditLog {
-  id         String      @id @default(uuid())
-  businessId String      @map("business_id")
-  userId     String?     @map("user_id")
-  action     AuditAction
-  entityType String      @map("entity_type")
-  entityId   String?     @map("entity_id")
-  summary    String
-  metadata   Json?
-  ipAddress  String?     @map("ip_address")
-  createdAt  DateTime    @default(now()) @map("created_at")
+model Promotion {
+  id              String    @id @default(uuid())
+  communityId     String    @map("community_id")
+  code            String
+  description     String?
+  discountPercent Float?    @map("discount_percent")
+  discountCents   Int?      @map("discount_cents")
+  maxUses         Int?      @map("max_uses")
+  usedCount       Int       @default(0) @map("used_count")
+  isActive        Boolean   @default(true) @map("is_active")
+  startsAt        DateTime? @map("starts_at")
+  endsAt          DateTime? @map("ends_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
 
-  business   Business    @relation(fields: [businessId], references: [id])
-  user       User?       @relation(fields: [userId], references: [id])
+  community   Community             @relation(fields: [communityId], references: [id])
+  redemptions PromotionRedemption[]
 
-  @@index([businessId, createdAt(sort: Desc)])
-  @@map("audit_logs")
+  @@unique([communityId, code])
+  @@map("promotions")
 }
 
-model BusinessSetting {
-  id                    String  @id @default(uuid())
-  businessId            String  @unique @map("business_id")
-  darkModeDefault       Boolean @default(false) @map("dark_mode_default")
-  lowStockAlerts        Boolean @default(true) @map("low_stock_alerts")
-  outOfStockAlerts      Boolean @default(true) @map("out_of_stock_alerts")
-  dailySummaryEmail     Boolean @default(false) @map("daily_summary_email")
-  largeSaleThresholdCents Int   @default(100000) @map("large_sale_threshold_cents")
-  receiptFooter         String? @map("receipt_footer")
-  allowNegativeStock    Boolean @default(false) @map("allow_negative_stock")
-  backupEnabled         Boolean @default(true) @map("backup_enabled")
+model PromotionRedemption {
+  id          String   @id @default(uuid())
+  promotionId String   @map("promotion_id")
+  userId      String   @map("user_id")
+  tripId      String?  @map("trip_id")
+  createdAt   DateTime @default(now()) @map("created_at")
 
-  business              Business @relation(fields: [businessId], references: [id])
+  promotion Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
 
-  @@map("business_settings")
+  @@index([promotionId])
+  @@map("promotion_redemptions")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?  @map("user_id")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  summary    String
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entityType, createdAt])
+  @@map("audit_logs")
 }

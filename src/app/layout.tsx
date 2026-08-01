@@ -10,31 +10,28 @@ const jakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "TammyShop — Simple. Smart. Stock Control.",
-    template: "%s · TammyShop",
+    default: "MitchellsCAB — Community rides, done right",
+    template: "%s · MitchellsCAB",
   },
   description:
-    "TammyShop helps small businesses, spaza shops, tuck shops and retailers manage inventory, sales, suppliers and purchasing with an extremely simple interface.",
+    "MitchellsCAB is the community ride-hailing platform for Mitchells Plain — simple booking, verified drivers, cash or PayFast.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
-    title: "TammyShop",
+    statusBarStyle: "black-translucent",
+    title: "MitchellsCAB",
   },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#635BFF" },
-    { media: "(prefers-color-scheme: dark)", color: "#0B1220" },
-  ],
+  themeColor: "#0b1220",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <body className={`${jakarta.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>
       </body>

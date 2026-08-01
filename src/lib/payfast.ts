@@ -1,5 +1,4 @@
 import { createHash } from "crypto";
-import { PRICING } from "@/types";
 
 const FIELD_ORDER = [
   "merchant_id",
@@ -15,27 +14,8 @@ const FIELD_ORDER = [
   "amount",
   "item_name",
   "item_description",
-  "custom_int1",
-  "custom_int2",
-  "custom_int3",
-  "custom_int4",
-  "custom_int5",
   "custom_str1",
   "custom_str2",
-  "custom_str3",
-  "custom_str4",
-  "custom_str5",
-  "email_confirmation",
-  "confirmation_address",
-  "payment_method",
-  "subscription_type",
-  "billing_date",
-  "recurring_amount",
-  "frequency",
-  "cycles",
-  "subscription_notify_email",
-  "subscription_notify_webhook",
-  "subscription_notify_buyer",
 ] as const;
 
 function pfEncode(value: string) {
@@ -73,103 +53,56 @@ export function generatePayFastSignature(
   return createHash("md5").update(paramString).digest("hex");
 }
 
-/** Checkout signatures use attribute order. ITN signatures use posted field order. */
 export function verifyPayFastItnSignature(
   data: Record<string, string>,
   passphrase?: string | null,
 ) {
   const received = data.signature;
   if (!received) return false;
-
-  const parts: string[] = [];
-  for (const [key, val] of Object.entries(data)) {
-    if (key === "signature") continue;
-    if (val === undefined || val === "") continue;
-    parts.push(`${key}=${pfEncode(val)}`);
-  }
-  let paramString = parts.join("&");
-  if (passphrase) {
-    paramString += `&passphrase=${pfEncode(passphrase)}`;
-  }
-  return createHash("md5").update(paramString).digest("hex") === received;
+  const entries = Object.entries(data).filter(([k, v]) => k !== "signature" && v !== "");
+  const paramString =
+    entries.map(([k, v]) => `${k}=${pfEncode(String(v))}`).join("&") +
+    (passphrase ? `&passphrase=${pfEncode(passphrase)}` : "");
+  const expected = createHash("md5").update(paramString).digest("hex");
+  return expected === received;
 }
 
-export function verifyPayFastSignature(
-  data: Record<string, string>,
-  passphrase?: string | null,
-) {
-  const received = data.signature;
-  if (!received) return false;
-  const copy = { ...data };
-  delete copy.signature;
-  return generatePayFastSignature(copy, passphrase) === received;
-}
-
-export function formatZar(amount: number) {
-  return amount.toFixed(2);
-}
-
-export async function createPayFastCheckout(params: {
-  businessId: string;
-  email: string;
-  firstName?: string | null;
-  lastName?: string | null;
-  plan: "STARTER" | "ADVANCED";
+/** One-shot trip payment checkout (not subscription). */
+export function createTripPayFastCheckout(params: {
+  paymentId: string;
+  tripId: string;
+  amountCents: number;
+  itemName: string;
+  email?: string | null;
+  name?: string | null;
+  phone?: string | null;
 }) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const merchantId = process.env.PAYFAST_MERCHANT_ID;
-  const merchantKey = process.env.PAYFAST_MERCHANT_KEY;
-  const passphrase = process.env.PAYFAST_PASSPHRASE;
-
-  if (!merchantId || !merchantKey || !passphrase) {
-    return {
-      simulated: true as const,
-      url: `${appUrl}/billing/success?plan=${params.plan}&simulated=1`,
-    };
-  }
-
-  const amount = formatZar(PRICING[params.plan].monthlyZar);
-  const mPaymentId = `${params.businessId.slice(0, 8)}-${Date.now()}`;
-  const itemName = `TammyShop ${PRICING[params.plan].label} subscription`;
-
-  const fields: Record<string, string> = {
-    merchant_id: merchantId,
-    merchant_key: merchantKey,
-    return_url: `${appUrl}/billing/success?plan=${params.plan}`,
-    cancel_url: `${appUrl}/subscribe?cancelled=1`,
-    notify_url: `${appUrl}/api/billing/webhook`,
-    name_first: (params.firstName || "TammyShop").slice(0, 100),
-    name_last: (params.lastName || "Owner").slice(0, 100),
-    email_address: params.email,
-    m_payment_id: mPaymentId,
+  const base = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const amount = (params.amountCents / 100).toFixed(2);
+  const nameParts = (params.name || "Customer").split(" ");
+  const data: Record<string, string> = {
+    merchant_id: process.env.PAYFAST_MERCHANT_ID || "",
+    merchant_key: process.env.PAYFAST_MERCHANT_KEY || "",
+    return_url: `${base}/customer/trips/${params.tripId}?paid=1`,
+    cancel_url: `${base}/customer/trips/${params.tripId}?paid=0`,
+    notify_url: `${base}/api/webhooks/payfast`,
+    name_first: nameParts[0] || "Customer",
+    name_last: nameParts.slice(1).join(" ") || "MitchellsCAB",
+    email_address: params.email || "",
+    cell_number: params.phone || "",
+    m_payment_id: params.paymentId,
     amount,
-    item_name: itemName,
-    item_description: `Monthly ${params.plan} plan`,
-    custom_str1: params.businessId,
-    custom_str2: params.plan,
-    subscription_type: "1",
-    recurring_amount: amount,
-    frequency: "3", // monthly
-    cycles: "0", // indefinite
+    item_name: params.itemName,
+    item_description: `MitchellsCAB trip ${params.tripId}`,
+    custom_str1: params.tripId,
+    custom_str2: params.paymentId,
   };
 
-  fields.signature = generatePayFastSignature(fields, passphrase);
-
+  const signature = generatePayFastSignature(data, process.env.PAYFAST_PASSPHRASE);
   return {
-    simulated: false as const,
+    host: getPayFastHost(),
     action: `https://${getPayFastHost()}/eng/process`,
-    fields,
-    mPaymentId,
+    fields: { ...data, signature },
+    simulated: !isPayFastConfigured(),
   };
-}
-
-export async function validatePayFastItn(paramString: string) {
-  const host = getPayFastHost();
-  const res = await fetch(`https://${host}/eng/query/validate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: paramString,
-  });
-  const text = (await res.text()).trim();
-  return text === "VALID";
 }
