@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 72" fill="none" role="img" aria-label="MitchellsCAB">
+  <!--
+    G3 interim horizontal lockup (export / docs).
+    In-product UI uses BrandLogo = mark SVG + CSS wordmark (Satoshi · B5).
+  -->
+  <title>MitchellsCAB</title>
+  <rect x="0" y="6" width="60" height="60" rx="16" fill="#111111"/>
+  <path d="M16 28h28M16 40h28M28 16v40" stroke="#2A2A2A" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M18 48c8-14 16-22 28-28" stroke="#FFC72C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="46" cy="20" r="5" fill="#FFC72C"/>
+  <circle cx="46" cy="20" r="2" fill="#111111"/>
+  <!-- Outlined wordmark paths avoided — use BrandLogo in UI; this is a placeholder lockup for export tools -->
+  <g font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="34" font-weight="800" letter-spacing="-1.6">
+    <text x="76" y="48" fill="#111111">Mitchells</text>
+    <text x="248" y="48" fill="#FFC72C">CAB</text>
+  </g>
+</svg>

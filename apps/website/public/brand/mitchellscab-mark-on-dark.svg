@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="MitchellsCAB mark">
+  <!-- Mark for dark backgrounds  light tile + mustard route -->
+  <title>MitchellsCAB</title>
+  <rect width="512" height="512" rx="112" fill="#FFFFFF"/>
+  <path d="M128 224h256M128 288h256M256 128v256" stroke="#E8E8ED" stroke-width="12" stroke-linecap="round"/>
+  <path d="M140 360c64-110 128-172 232-220" stroke="#FFC72C" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="372" cy="140" r="36" fill="#FFC72C"/>
+  <circle cx="372" cy="140" r="14" fill="#111111"/>
+</svg>

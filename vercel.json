@@ -1,5 +1,6 @@
 {
   "framework": "nextjs",
-  "buildCommand": "prisma generate && prisma db push --skip-generate && next build",
-  "installCommand": "npm install"
+  "installCommand": "npm install",
+  "buildCommand": "npm run db:generate && npm run build -w @mitchellscab/website",
+  "outputDirectory": "apps/website/.next"
 }

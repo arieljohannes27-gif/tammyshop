@@ -1,0 +1,4 @@
+Satoshi by Deni Anggara / Indian Type Foundry.
+Source: https://www.fontshare.com/fonts/satoshi
+License: ITF Free Font License (personal + commercial use).
+Self-hosted for MitchellsCAB package B5 (display / wordmark).

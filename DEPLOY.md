@@ -1,65 +1,49 @@
-# Deploy TammyShop (live + paid registrations via PayFast)
+# Deploy MitchellsCAB (Vercel)
 
-People register freely → pay Starter (R50) or Advanced (R119) on PayFast → then use the app.
-
-## 1. Supabase Postgres (required)
-
-Already done if you pushed the schema. Need:
+## 1. Supabase Postgres
 
 - `DATABASE_URL` — pooler port **6543** + `?pgbouncer=true`
 - `DIRECT_URL` — session/direct port **5432**
 
-## 2. PayFast (South Africa payments)
+```bash
+npm run db:generate
+npm run db:push
+npm run db:seed
+```
 
-1. Open https://www.payfast.co.za/ → register a merchant account  
-   (For testing first: https://sandbox.payfast.co.za/)
-2. Dashboard → copy:
-   - Merchant ID → `PAYFAST_MERCHANT_ID`
-   - Merchant Key → `PAYFAST_MERCHANT_KEY`
-3. Settings → set a **Salt Passphrase** → `PAYFAST_PASSPHRASE` (required for subscriptions)
-4. After the site is live, set notify URL (or we send it per checkout):
-   - `https://YOUR-DOMAIN/api/billing/webhook`
+## 2. PayFast (card payments)
 
-Env:
+See full ops checklist: [docs/operating-system/PF-PAYFAST-LAUNCH.md](./docs/operating-system/PF-PAYFAST-LAUNCH.md)
 
-| Name | Value |
-|------|--------|
-| `PAYFAST_MERCHANT_ID` | from dashboard |
-| `PAYFAST_MERCHANT_KEY` | from dashboard |
-| `PAYFAST_PASSPHRASE` | salt passphrase |
-| `PAYFAST_SANDBOX` | `true` for sandbox, `false` for live |
+| Variable | Notes |
+|----------|--------|
+| `PAYFAST_MERCHANT_ID` | Dashboard |
+| `PAYFAST_MERCHANT_KEY` | Dashboard |
+| `PAYFAST_PASSPHRASE` | Salt passphrase |
+| `PAYFAST_SANDBOX` | `true` until go-live, then `false` |
+| `NEXT_PUBLIC_APP_URL` | `https://YOUR-DOMAIN` (required for ITN) |
 
-Without these, checkout stays in **demo/simulated** mode (unlocks plan without real payment).
+Notify URL: `https://YOUR-DOMAIN/api/webhooks/payfast`
 
-## 3. Deploy on Vercel
+Verify: `GET /api/v1/health` → `payments.productionSafe: true`
 
-1. https://vercel.com → import GitHub repo `tammyshop`
-2. Add env vars:
+Without keys in production, card checkout fails clearly — cash still works.
 
-| Name | Value |
-|------|--------|
-| `DATABASE_URL` | Supabase pooler URI |
-| `DIRECT_URL` | Supabase direct URI |
-| `JWT_SECRET` | `openssl rand -hex 32` |
-| `NEXT_PUBLIC_APP_URL` | `https://….vercel.app` (set after first deploy) |
-| `NEXT_PUBLIC_APP_NAME` | `TammyShop` |
-| `PAYFAST_MERCHANT_ID` | … |
-| `PAYFAST_MERCHANT_KEY` | … |
-| `PAYFAST_PASSPHRASE` | … |
-| `PAYFAST_SANDBOX` | `true` then later `false` |
+## 3. Vercel
 
-3. Deploy → update `NEXT_PUBLIC_APP_URL` → redeploy
+1. Import repo; **Root Directory** = repo root (npm workspaces).
+2. Set env from `.env.example` (never commit secrets).
+3. Build uses `npm run db:generate && npm run build -w @mitchellscab/website`.
+4. After first deploy, set `NEXT_PUBLIC_APP_URL` to the production HTTPS URL → redeploy.
 
-## 4. Smoke test
+## 4. Smoke
 
-1. Register a new shop
-2. Choose Starter → PayFast checkout
-3. Pay (sandbox test card / process)
-4. Confirm dashboard unlocks
+1. Demo login: `customer@mitchellscab.co.za` / `Demo1234!`
+2. Book → complete → cash confirm **or** card (sandbox).
+3. Admin `/admin` → PayFast checklist green.
 
----
+## Security
 
-### Security
 - Never commit `.env` / `.env.production.local`
 - Strong `JWT_SECRET`
-- Use sandbox until live PayFast account is verified
+- Stay on sandbox until merchant account is verified
