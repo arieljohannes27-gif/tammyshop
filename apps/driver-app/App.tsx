@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Linking,
   Pressable,
   ScrollView,
   Text,
@@ -38,6 +39,7 @@ type DriverProfile = {
     ratingAvg: number;
     ratingCount: number;
     community: { name: string };
+    badges?: { id: string; label: string }[];
   };
   user: {
     fullName: string;
@@ -291,6 +293,24 @@ export default function App() {
             </Text>
           </View>
         ) : null}
+        {profile?.driver.badges && profile.driver.badges.length > 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Academy badges</Text>
+            <Text style={styles.cardBody}>
+              {profile.driver.badges.map((b) => b.label).join(" · ")}
+            </Text>
+          </View>
+        ) : (
+          <Pressable
+            style={styles.card}
+            onPress={() => void Linking.openURL(`${API_URL}/driver/academy`)}
+          >
+            <Text style={styles.cardTitle}>Driver Academy</Text>
+            <Text style={styles.cardBody}>
+              Complete courses to earn badges riders see on your trips.
+            </Text>
+          </Pressable>
+        )}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Pressable
           style={[styles.btn, busy && styles.btnDisabled]}
@@ -351,6 +371,11 @@ export default function App() {
             ) : (
               <Text style={[styles.cardBody, { marginTop: 4 }]}>Tap to add intro · cell · vehicle</Text>
             )}
+            {d?.badges && d.badges.length > 0 ? (
+              <Text style={[styles.cardBody, { marginTop: 6 }]}>
+                {d.badges.map((b) => b.label).join(" · ")}
+              </Text>
+            ) : null}
           </View>
         </View>
         {profile?.vehicle ? (
@@ -372,6 +397,13 @@ export default function App() {
         <Text style={online ? styles.btnSecondaryText : styles.btnText}>
           {online ? "Go offline" : "Go online"}
         </Text>
+      </Pressable>
+
+      <Pressable
+        style={[styles.btnSecondary, { marginTop: 10 }]}
+        onPress={() => void Linking.openURL(`${API_URL}/driver/academy`)}
+      >
+        <Text style={styles.btnSecondaryText}>Driver Academy · earn more</Text>
       </Pressable>
 
       {activeTripId ? (

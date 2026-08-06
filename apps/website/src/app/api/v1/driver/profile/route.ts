@@ -59,6 +59,7 @@ async function loadProfile(userId: string) {
       },
       community: { select: { id: true, name: true, slug: true } },
       vehicles: { where: { isActive: true }, orderBy: { createdAt: "desc" }, take: 1 },
+      badges: { orderBy: { earnedAt: "desc" } },
     },
   });
   if (!driver) return null;
@@ -79,6 +80,11 @@ async function loadProfile(userId: string) {
       ratingCount: driver.ratingCount,
       approvedAt: driver.approvedAt,
       community: driver.community,
+      badges: driver.badges.map((b) => ({
+        id: b.badgeId,
+        label: b.label,
+        earnedAt: b.earnedAt,
+      })),
     },
     user: driver.user,
     vehicle: vehicle

@@ -15,6 +15,7 @@ type ProfilePayload = {
     ratingAvg: number;
     ratingCount: number;
     community: { name: string };
+    badges?: { id: string; label: string; earnedAt: string }[];
   };
   user: {
     fullName: string;
@@ -253,6 +254,22 @@ export default function DriverSettingsPage() {
               ) : (
                 <p className="mt-3 text-sm text-text-muted">Add a short intro below so riders know who you are.</p>
               )}
+              {driver.badges && driver.badges.length > 0 ? (
+                <div className="mt-3 flex flex-wrap justify-center gap-1.5 sm:justify-start">
+                  {driver.badges.map((b) => (
+                    <span
+                      key={b.id}
+                      className="rounded-full bg-mustard px-2.5 py-1 text-[11px] font-semibold text-ink"
+                    >
+                      {b.label}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-text-muted">
+                  Complete Driver Academy courses to earn badges riders see on your trips.
+                </p>
+              )}
               {driver.statusDetail ? (
                 <p className="mt-2 text-xs text-text-muted">{driver.statusDetail}</p>
               ) : null}
@@ -284,6 +301,33 @@ export default function DriverSettingsPage() {
           </div>
         </div>
       </Card>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Link
+          href="/driver/academy"
+          className="rounded-2xl border border-border/70 bg-paper px-3 py-3 text-center text-sm font-semibold text-ink shadow-sm"
+        >
+          Academy
+        </Link>
+        <Link
+          href="/driver/earnings"
+          className="rounded-2xl border border-border/70 bg-paper px-3 py-3 text-center text-sm font-semibold text-ink shadow-sm"
+        >
+          Earnings
+        </Link>
+        <Link
+          href="/driver/documents"
+          className="rounded-2xl border border-border/70 bg-paper px-3 py-3 text-center text-sm font-semibold text-ink shadow-sm"
+        >
+          Documents
+        </Link>
+        <Link
+          href="/driver/support"
+          className="rounded-2xl border border-border/70 bg-paper px-3 py-3 text-center text-sm font-semibold text-ink shadow-sm"
+        >
+          Help
+        </Link>
+      </div>
 
       <form onSubmit={saveProfile} className="space-y-6">
         <Card elevated className="space-y-4 p-5">

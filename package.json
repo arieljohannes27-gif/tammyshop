@@ -1,5 +1,6 @@
 {
   "name": "mitchellscab",
+  "description": "MitchellsCAB — professional community mobility platform (ride-hailing, dispatch, driver & customer apps)",
   "private": true,
   "workspaces": [
     "apps/*",

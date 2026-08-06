@@ -424,9 +424,42 @@ model DriverProfile {
   wallet       Wallet?
   commissions  Commission[]
   withdrawals  WithdrawalRequest[]
+  academyCompletions DriverAcademyCompletion[]
+  badges       DriverBadge[]
 
   @@index([communityId, status, isOnline])
   @@map("driver_profiles")
+}
+
+/** P6 — Driver Academy module completion */
+model DriverAcademyCompletion {
+  id          String   @id @default(uuid())
+  driverId    String   @map("driver_id")
+  moduleId    String   @map("module_id")
+  score       Int
+  passed      Boolean  @default(true)
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@unique([driverId, moduleId])
+  @@index([driverId])
+  @@map("driver_academy_completions")
+}
+
+/** P6 — badges earned via Academy (visible to riders) */
+model DriverBadge {
+  id        String   @id @default(uuid())
+  driverId  String   @map("driver_id")
+  badgeId   String   @map("badge_id")
+  label     String
+  earnedAt  DateTime @default(now()) @map("earned_at")
+
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@unique([driverId, badgeId])
+  @@index([driverId])
+  @@map("driver_badges")
 }
 
 model Vehicle {

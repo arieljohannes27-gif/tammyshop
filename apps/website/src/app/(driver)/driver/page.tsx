@@ -256,6 +256,19 @@ export default function DriverHomePage() {
         </div>
       </div>
 
+      <Link
+        href="/driver/academy"
+        className="flex items-center justify-between rounded-[22px] border border-mustard/50 bg-mustard/20 px-5 py-4"
+      >
+        <div>
+          <p className="font-display font-semibold text-ink">Driver Academy</p>
+          <p className="mt-0.5 text-sm text-text-secondary">
+            Finish courses → earn badges → riders trust you more
+          </p>
+        </div>
+        <span className="text-sm font-semibold text-ink">Go →</span>
+      </Link>
+
       <OnlineToggle
         online={Boolean(driver.isOnline)}
         disabled={driver.status !== "APPROVED"}

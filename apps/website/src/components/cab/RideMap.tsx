@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { mapColors, tokens } from "@mitchellscab/design-tokens";
+import { GoogleRideMap, hasGoogleMapsWebKey } from "@/components/cab/GoogleRideMap";
 
 type Point = { lat: number; lng: number };
 
@@ -32,10 +33,7 @@ function project(points: Point[], target: Point, width: number, height: number, 
   };
 }
 
-/**
- * B7/L1 — street-style ride map with smooth driver marker interpolation.
- */
-export function RideMap({
+function PreviewMap({
   pickup,
   dropoff,
   driver,
@@ -65,9 +63,7 @@ export function RideMap({
     const to = driver;
     const start = performance.now();
     const duration = 900;
-
     if (animRef.current) cancelAnimationFrame(animRef.current);
-
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
       const ease = 1 - Math.pow(1 - t, 3);
@@ -75,17 +71,14 @@ export function RideMap({
         lat: from.lat + (to.lat - from.lat) * ease,
         lng: from.lng + (to.lng - from.lng) * ease,
       });
-      if (t < 1) {
-        animRef.current = requestAnimationFrame(tick);
-      } else {
-        fromRef.current = to;
-      }
+      if (t < 1) animRef.current = requestAnimationFrame(tick);
+      else fromRef.current = to;
     };
     animRef.current = requestAnimationFrame(tick);
     return () => {
       if (animRef.current) cancelAnimationFrame(animRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- animate only when driver target changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [driver?.lat, driver?.lng]);
 
   const bounds: Point[] = [];
@@ -105,21 +98,14 @@ export function RideMap({
 
   return (
     <div
-      className={`${bare ? "" : "overflow-hidden rounded-[24px] shadow-[0_8px_30px_rgba(17,17,17,0.08)]"} ${className}`}
-      style={{
-        height: fill ? "100%" : height,
-        background: mapColors.canvas,
-      }}
+      className={`relative ${bare ? "" : "overflow-hidden rounded-[24px] shadow-[0_8px_30px_rgba(17,17,17,0.08)]"} ${className}`}
+      style={{ height: fill ? "100%" : height, background: mapColors.canvas }}
     >
-      <svg
-        viewBox={`0 0 ${width} ${svgH}`}
-        className="h-full w-full"
-        aria-label="Ride map"
-        preserveAspectRatio="xMidYMid slice"
-      >
+      <div className="absolute left-3 top-3 z-10 rounded-full bg-paper/90 px-2.5 py-1 text-[10px] font-medium text-text-secondary shadow">
+        Preview map · add Google Maps web key for live streets
+      </div>
+      <svg viewBox={`0 0 ${width} ${svgH}`} className="h-full w-full" aria-label="Preview ride map" preserveAspectRatio="xMidYMid slice">
         <rect width={width} height={svgH} fill="#e8eef4" />
-        <rect x="24" y="40" width="90" height="70" rx="6" fill="#c8e6c9" opacity="0.9" />
-        <rect x="400" y="180" width="100" height="60" rx="6" fill="#c8e6c9" opacity="0.85" />
         <g stroke="#ffffff" strokeWidth="8" strokeLinecap="round" fill="none">
           {[110, 200, 290, 380, 470].map((y) => (
             <path key={`h${y}`} d={`M0 ${y} H${width}`} />
@@ -128,55 +114,44 @@ export function RideMap({
             <path key={`v${x}`} d={`M${x} 0 V${svgH}`} />
           ))}
         </g>
-        <path d={`M0 290 H${width}`} fill="none" stroke="#f5d76e" strokeWidth="10" />
-        <path d={`M300 0 V${svgH}`} fill="none" stroke="#f5d76e" strokeWidth="9" />
-
         {d ? (
-          <>
-            <path d={d} fill="none" stroke="#ffffff" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
-            <path
-              d={d}
-              fill="none"
-              stroke={mapColors.route}
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </>
+          <path d={d} fill="none" stroke={mapColors.route} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
         ) : null}
-
-        {pickupXY ? (
-          <g>
-            <circle cx={pickupXY.x} cy={pickupXY.y} r="16" fill={mapColors.live} opacity="0.2" />
-            <circle
-              cx={pickupXY.x}
-              cy={pickupXY.y}
-              r="8"
-              fill={mapColors.live}
-              stroke={tokens.paper}
-              strokeWidth="2.5"
-            />
-          </g>
-        ) : null}
-
-        {driverXY ? (
-          <g>
-            <circle cx={driverXY.x} cy={driverXY.y} r="18" fill={mapColors.live} opacity="0.18" />
-            <circle cx={driverXY.x} cy={driverXY.y} r="14" fill="#111111" stroke={tokens.paper} strokeWidth="2" />
-            <circle cx={driverXY.x} cy={driverXY.y} r="4" fill={mapColors.route} />
-          </g>
-        ) : null}
-
-        {dropoffXY ? (
-          <g>
-            <path
-              d={`M${dropoffXY.x} ${dropoffXY.y - 22} c-10 0-18 8-18 18 0 14 18 28 18 28s18-14 18-28c0-10-8-18-18-18z`}
-              fill={mapColors.destination}
-            />
-            <circle cx={dropoffXY.x} cy={dropoffXY.y - 4} r="4.5" fill={mapColors.destinationDot} />
-          </g>
-        ) : null}
+        {pickupXY ? <circle cx={pickupXY.x} cy={pickupXY.y} r="8" fill={mapColors.live} stroke={tokens.paper} strokeWidth="2.5" /> : null}
+        {driverXY ? <circle cx={driverXY.x} cy={driverXY.y} r="10" fill="#111111" stroke={tokens.paper} strokeWidth="2" /> : null}
+        {dropoffXY ? <circle cx={dropoffXY.x} cy={dropoffXY.y} r="8" fill={mapColors.destination} stroke={tokens.paper} strokeWidth="2" /> : null}
       </svg>
     </div>
   );
+}
+
+/**
+ * P6 — Prefer real Google Maps tiles; SVG preview only when web key missing.
+ */
+export function RideMap(props: RideMapProps) {
+  const [useGoogle, setUseGoogle] = useState(false);
+
+  useEffect(() => {
+    setUseGoogle(hasGoogleMapsWebKey());
+  }, []);
+
+  if (useGoogle) {
+    return (
+      <div
+        className={`overflow-hidden rounded-[24px] shadow-[0_8px_30px_rgba(17,17,17,0.08)] ${props.className || ""}`}
+        style={{ height: props.fill ? "100%" : props.height }}
+      >
+        <GoogleRideMap
+          pickup={props.pickup}
+          dropoff={props.dropoff}
+          driver={props.driver}
+          path={props.path}
+          height={props.height}
+          className="h-full w-full"
+        />
+      </div>
+    );
+  }
+
+  return <PreviewMap {...props} />;
 }

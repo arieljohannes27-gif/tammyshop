@@ -25,7 +25,7 @@ packages/
   maps/ payments/ identity/ journey/ community/ …
 docs/
   operating-system/ # Product & engineering source of truth
-  archive/          # Legacy TammyShop materials (do not re-apply)
+  archive/          # Historical materials only (do not re-apply)
 ```
 
 Canonical docs: [`docs/SOURCE-OF-TRUTH.md`](./docs/SOURCE-OF-TRUTH.md).
@@ -81,6 +81,6 @@ See `packages/database/prisma/seed.ts` for the full account list.
 
 See [`DEPLOY.md`](./DEPLOY.md) and PayFast ops: [`docs/operating-system/PF-PAYFAST-LAUNCH.md`](./docs/operating-system/PF-PAYFAST-LAUNCH.md).
 
-## Legacy note
+## Database source of truth
 
-This repository previously hosted **TammyShop** (inventory/POS). That domain was replaced by MitchellsCAB. Historical SQL and wireframes live under `docs/archive/` and `supabase/archive/` — **Prisma under `packages/database` is the database source of truth.** Do not re-run archived TammyShop migrations against a MitchellsCAB database.
+**Prisma under `packages/database` is the database source of truth.** Historical SQL and wireframes under `docs/archive/` and `supabase/archive/` are frozen — do not re-apply them to a MitchellsCAB database.
