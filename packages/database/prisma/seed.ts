@@ -75,6 +75,12 @@ async function createApprovedDriver(params: {
   lng: number;
   online?: boolean;
   avatarUrl?: string | null;
+  bio?: string | null;
+  rideClass?: "HATCHBACK" | "SEDAN" | "SEVEN_SEATER" | "LUXURY";
+  make?: string;
+  model?: string;
+  colour?: string;
+  year?: number;
 }) {
   return prisma.user.create({
     data: {
@@ -90,6 +96,7 @@ async function createApprovedDriver(params: {
         create: {
           communityId: params.communityId,
           status: "APPROVED",
+          bio: params.bio ?? null,
           isOnline: params.online ?? true,
           approvedAt: new Date(),
           lastLat: params.lat,
@@ -98,11 +105,12 @@ async function createApprovedDriver(params: {
           vehicles: {
             create: {
               category: "CAR",
-              make: "Toyota",
-              model: "Corolla",
-              colour: "White",
+              rideClass: params.rideClass ?? "SEDAN",
+              make: params.make ?? "Toyota",
+              model: params.model ?? "Corolla",
+              colour: params.colour ?? "White",
               plateNumber: params.plateNumber,
-              year: 2018,
+              year: params.year ?? 2018,
             },
           },
           wallet: { create: { availableCents: 0 } },
@@ -253,6 +261,12 @@ async function main() {
     lat: -34.048,
     lng: 18.62,
     avatarUrl: "/mock/driver-thabo.jpg",
+    bio: "Mitchells Plain local · safe, on time, respectful rides for the community.",
+    rideClass: "SEDAN",
+    make: "Toyota",
+    model: "Corolla",
+    colour: "White",
+    year: 2019,
   });
 
   /** X3 — Athlone pilot supply (≥3 approved drivers). */

@@ -1,94 +1,86 @@
-# TammyShop
+# MitchellsCAB
 
-**Simple. Smart. Stock Control.**
+**Community mobility for Mitchells Plain and beyond.**
 
-Production-ready inventory, POS, purchasing and analytics SaaS for spaza shops, tuck shops, mini markets and retailers.
+Monorepo for the MitchellsCAB ride-hailing platform: customer app, driver app, website (marketing + customer/driver web + admin + ops), shared packages, Prisma/Postgres, Google Maps, and PayFast.
 
 ## Stack
 
-- Next.js 15 · React 19 · TypeScript · Tailwind CSS 4
-- Prisma · PostgreSQL (local Docker or Supabase)
-- Supabase-ready auth/client helpers
-- PayFast subscriptions (Starter R50 / Advanced R119)
-- TanStack Query · Zustand · Framer Motion · Recharts
+- **Website:** Next.js 15 · React 19 · TypeScript · Tailwind CSS 4  
+- **Mobile shells:** Expo (customer + driver)  
+- **Data:** Prisma · PostgreSQL (local Docker or Supabase)  
+- **Maps:** Google Maps Platform (`@mitchellscab/maps`)  
+- **Payments:** PayFast (`@mitchellscab/payments`)  
+- **Tooling:** npm workspaces · Turborepo  
+
+## Repository layout
+
+```
+apps/
+  website/          # Next.js — marketing, /customer, /driver, /admin, /ops, API
+  customer-app/     # Expo customer shell
+  driver-app/       # Expo driver shell
+packages/
+  database/         # Prisma schema + seed (source of truth for DB)
+  maps/ payments/ identity/ journey/ community/ …
+docs/
+  operating-system/ # Product & engineering source of truth
+  archive/          # Historical materials only (do not re-apply)
+```
+
+Canonical docs: [`docs/SOURCE-OF-TRUTH.md`](./docs/SOURCE-OF-TRUTH.md).
 
 ## Quick start
 
 ```bash
-# 1. Database
+# 1. Database (optional local)
 docker compose up -d
 
 # 2. Environment
 cp .env.example .env
+# Set DATABASE_URL / DIRECT_URL (local docker or Supabase)
 
-# 3. Install, migrate, seed
+# 3. Install, schema, seed
 npm install
 npm run db:push
 npm run db:seed
 
-# 4. Dev server
+# 4. Website
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-## Demo login
-
-| | |
-|---|---|
-| Email | `demo@tammyshop.co.za` |
-| Password | `demo1234` |
-| Plan | Advanced (seeded) |
-
-Also seeded: `manager@tammyshop.co.za` and `staff@tammyshop.co.za` (same password).
-
-## Features
-
-- Landing page, auth (login/register/forgot/reset/verify), role-based access (Owner / Manager / Employee)
-- Monday-style dashboard with KPIs, charts and activity
-- Inventory (products, categories, brands, CSV import/export, archive/duplicate)
-- Modern POS (search, barcode, cart, discounts, coupons, cash/card/EFT/split, receipts, refunds)
-- Purchases, suppliers, customers, stock movements with audit logs
-- AI analytics, shopping lists, reports (CSV/JSON/print)
-- Global search, notifications, settings, dark mode
-- Stripe checkout (real when keys set; simulated otherwise)
-
-## Supabase
-
-1. Create a Supabase project
-2. Set `DATABASE_URL` to the Postgres connection string
-3. Set `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (optional client)
-4. Run `npm run db:push` or apply `supabase/migrations/`
-
-## Stripe
-
-Set in `.env`:
-
-- `PAYFAST_MERCHANT_ID`
-- `PAYFAST_MERCHANT_KEY`
-- `PAYFAST_PASSPHRASE`
-- `PAYFAST_SANDBOX` (`true` for sandbox)
-
-Without keys, billing uses a safe simulated activation path for local development.
-
-## Architecture
-
-```
-src/
-  app/            # Marketing, auth, app routes + API
-  components/     # UI kit, layout, charts
-  features/       # Feature modules
-  services/       # Domain services (analytics, inventory, audit)
-  stores/         # Zustand stores (POS)
-  types/          # Shared TypeScript contracts
-  lib/            # Auth, prisma, payfast, supabase, utils
-prisma/           # Schema + seed
-supabase/         # SQL migrations
+```bash
+npm run dev:customer   # Expo customer
+npm run dev:driver     # Expo driver
 ```
 
-## Deploy (Vercel)
+## Demo logins (after seed)
 
-1. Push repo to GitHub
-2. Import on Vercel
-3. Set env vars (DATABASE_URL, JWT_SECRET, Stripe, Supabase)
-4. Deploy
+| Role | Email | Password |
+|------|-------|----------|
+| Customer | `customer@mitchellscab.co.za` | `Demo1234!` |
+| Admin | `admin@mitchellscab.co.za` | `AdminDemo2026!` |
+| Drivers | seeded `*@mitchellscab.co.za` | `Demo1234!` |
+
+See `packages/database/prisma/seed.ts` for the full account list.
+
+## Scripts
+
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Website dev server |
+| `npm run build` | Production build (website) |
+| `npm run db:push` | Push Prisma schema |
+| `npm run db:seed` | Seed communities + demo users |
+| `npm run payfast:check` | Validate PayFast env |
+| `npm run brand:generate` | Regenerate brand rasters |
+
+## Deploy
+
+See [`DEPLOY.md`](./DEPLOY.md) and PayFast ops: [`docs/operating-system/PF-PAYFAST-LAUNCH.md`](./docs/operating-system/PF-PAYFAST-LAUNCH.md).
+
+## Database source of truth
+
+**Prisma under `packages/database` is the database source of truth.** Historical SQL and wireframes under `docs/archive/` and `supabase/archive/` are frozen — do not re-apply them to a MitchellsCAB database.

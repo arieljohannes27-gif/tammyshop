@@ -16,6 +16,7 @@ const schema = z.object({
   vehicleCategory: z
     .enum(["CAR", "SCOOTER", "MOTORBIKE", "BICYCLE", "VAN", "TAXI", "TRUCK"])
     .optional(),
+  rideClass: z.enum(["HATCHBACK", "SEDAN", "SEVEN_SEATER", "LUXURY"]).optional(),
   pickup: z.object({ lat: z.number(), lng: z.number(), address: z.string().min(2) }),
   dropoff: z.object({ lat: z.number(), lng: z.number(), address: z.string().min(2) }),
   promoCode: z.string().optional(),
@@ -51,6 +52,7 @@ export async function POST(req: Request) {
       promoCode: body.promoCode,
       serviceType: body.serviceType,
       vehicleCategory: body.vehicleCategory,
+      rideClass: body.rideClass,
     });
 
     const result = await createTripRequest({
@@ -59,6 +61,7 @@ export async function POST(req: Request) {
       paymentMethod: body.paymentMethod,
       serviceType: body.serviceType,
       vehicleCategory: body.vehicleCategory,
+      rideClass: body.rideClass,
       pickup: body.pickup,
       dropoff: body.dropoff,
       distanceMeters: quote.distanceMeters,
@@ -94,6 +97,7 @@ export async function POST(req: Request) {
         SERVICE_NOT_IMPLEMENTED: "That service is not available yet.",
         COMMUNITY_NOT_LIVE: "That service area is not live for rides yet.",
         COMMUNITY_UNAVAILABLE: "That service area is not available.",
+        RIDE_CLASS_UNAVAILABLE: "That vehicle option is not available yet.",
       };
       const key = e.message.split(":")[0];
       if (key === "PICKUP_OUTSIDE_COMMUNITY") {

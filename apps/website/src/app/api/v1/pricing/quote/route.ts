@@ -12,6 +12,7 @@ const schema = z.object({
   vehicleCategory: z
     .enum(["CAR", "SCOOTER", "MOTORBIKE", "BICYCLE", "VAN", "TAXI", "TRUCK"])
     .optional(),
+  rideClass: z.enum(["HATCHBACK", "SEDAN", "SEVEN_SEATER", "LUXURY"]).optional(),
 });
 
 export async function POST(req: Request) {
@@ -33,6 +34,9 @@ export async function POST(req: Request) {
     }
     if (e instanceof Error && e.message === "COMMUNITY_NOT_FOUND") {
       return NextResponse.json({ error: "Community not found" }, { status: 404 });
+    }
+    if (e instanceof Error && e.message === "RIDE_CLASS_UNAVAILABLE") {
+      return NextResponse.json({ error: "That vehicle option is not available yet." }, { status: 400 });
     }
     console.error(e);
     return NextResponse.json({ error: "Quote failed" }, { status: 500 });

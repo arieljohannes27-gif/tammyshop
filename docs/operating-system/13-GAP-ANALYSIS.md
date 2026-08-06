@@ -64,7 +64,7 @@ It **was** blocked by incomplete signature product (SafeJourney™), missing fea
 | W9 | Edge Functions unused | Correct for now (monolith first) |
 | W10 | Restaurant/Merchant portals absent | Intentional |
 | W11 | Apple Pay / Google Pay / Yoco | PaymentPort ready; adapters later |
-| W12 | README still TammyShop legacy | Ops confusion — fix when convenient |
+| W12 | README / monorepo identity | **Resolved** 2026-08 — README and packages identify as MitchellsCAB |
 
 ---
 

@@ -33,6 +33,7 @@
 | `PARENT_BOOKING` | on | SJ1 — book for someone else / child |
 | `DRIVER_WALLET` | on | P2/P4 |
 | `LOYALTY` | off | Later |
+| `RIDE_LUXURY` | off | R1 — Luxury ride class (gated until supply) |
 
 **Resolution order:** `FEATURE_<NAME>` (server) → `NEXT_PUBLIC_FEATURE_<NAME>` → default.
 

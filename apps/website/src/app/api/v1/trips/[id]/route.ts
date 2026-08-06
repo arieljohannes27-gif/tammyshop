@@ -17,7 +17,13 @@ export async function GET(_req: Request, ctx: Ctx) {
     const trip = await prisma.trip.findUnique({
       where: { id },
       include: {
-        driver: { include: { user: true, vehicles: { where: { isActive: true }, take: 1 } } },
+        driver: {
+          include: {
+            user: true,
+            vehicles: { where: { isActive: true }, take: 1 },
+            badges: { orderBy: { earnedAt: "desc" }, take: 8 },
+          },
+        },
         customer: { include: { user: true } },
         vehicle: true,
         payments: true,

@@ -17,12 +17,13 @@ Implementation proceeds only via authorised packages (Year-1 Build Plan + Archit
 | Year-1 Build Plan (doc 11) | 2026-08-02 |
 | Platform Architecture Upgrade (doc 12) + Journey Engine | 2026-08-02 |
 | Product & Architecture Directive (doc 13) | 2026-08-02 — **approved** (`1` / APPROVE DIRECTIVE) |
+| DS2 Mobility Product Design | 2026-08-06 — **approved** (`APPROVE DS2`) |
 
-**Next:** Set PayFast merchant keys on Vercel ([PF-PAYFAST-LAUNCH.md](./operating-system/PF-PAYFAST-LAUNCH.md)), or founder-directed Y1-A / graduate Athlone / new READY.
+**Next:** DS2 slices — Customer book spine → Driver cockpit → Dispatch → Admin. PayFast host cutover when ready ([PF-PAYFAST-LAUNCH.md](./operating-system/PF-PAYFAST-LAUNCH.md)).
 
-**G1–G3 + P1–P5 + B1–B8 + A0–A5 + F1 + I1 + SJ1 + X1–X3 + Y1A complete. Directive approved.**  
+**G1–G3 + P1–P5 + B1–B8 + A0–A5 + F1 + I1 + SJ1 + X1–X3 + Y1A + L1 + R1 + D1 + DS2 complete.**  
 
-**PayFast launch:** live at https://tammyshop-six.vercel.app · `payments.productionSafe: true` (sandbox). Smoke-test card pay; later `PAYFAST_SANDBOX=false` for live money. See [PF-FINISH-CHECKLIST.md](./operating-system/PF-FINISH-CHECKLIST.md).
+**PayFast launch:** brand host is `https://mitchellscab.vercel.app`. Keep `NEXT_PUBLIC_APP_URL` equal to the **public** production origin PayFast can reach (no Deployment Protection wall). `payments.productionSafe: true` (sandbox). Smoke-test card pay; later `PAYFAST_SANDBOX=false` for live money. See [PF-FINISH-CHECKLIST.md](./operating-system/PF-FINISH-CHECKLIST.md).
 
 ---
 
@@ -73,6 +74,10 @@ Implementation proceeds only via authorised packages (Year-1 Build Plan + Archit
 | B6 Home cinema | [B6-HOME-CINEMA.md](./operating-system/B6-HOME-CINEMA.md) |
 | B7 Rider live trip chrome | [B7-RIDER-LIVE-CHROME.md](./operating-system/B7-RIDER-LIVE-CHROME.md) |
 | B8 Company & story surface | [B8-COMPANY-STORY-SURFACE.md](./operating-system/B8-COMPANY-STORY-SURFACE.md) |
+| L1 Location Engine | [L1-LOCATION-ENGINE.md](./operating-system/L1-LOCATION-ENGINE.md) |
+| R1 Ride classes | [R1-RIDE-CLASSES.md](./operating-system/R1-RIDE-CLASSES.md) |
+| D1 Driver profile | [D1-DRIVER-PROFILE.md](./operating-system/D1-DRIVER-PROFILE.md) |
+| DS2 Mobility product design | [DS2-MOBILITY-PRODUCT-DESIGN.md](./operating-system/DS2-MOBILITY-PRODUCT-DESIGN.md) |
 | Y1A Ride demo day | [Y1A-RIDE-DEMO-DAY.md](./operating-system/Y1A-RIDE-DEMO-DAY.md) |
 | G3 Brand asset intake | [G3-BRAND-ASSET-INTAKE.md](./operating-system/G3-BRAND-ASSET-INTAKE.md) |
 | X1 Multi-community | [X1-MULTI-COMMUNITY.md](./operating-system/X1-MULTI-COMMUNITY.md) |

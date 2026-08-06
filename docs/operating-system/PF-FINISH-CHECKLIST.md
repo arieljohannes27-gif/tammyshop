@@ -1,19 +1,27 @@
 # Finish PayFast — founder checklist
 
-**Status:** Deployed 2026-08-03 · `productionSafe: true` · sandbox on
+**Status:** Deployed · `productionSafe: true` · sandbox on  
+
+## Hosting reality
+
+| Role | URL | Notes |
+|------|-----|--------|
+| **Brand host** | `https://mitchellscab.vercel.app` | Vercel project **`mitchellscab`** — must be public (no Deployment Protection) for PayFast ITN |
+| **Public app URL** | Value of `NEXT_PUBLIC_APP_URL` in Vercel Production | Must be HTTPS and reachable without a login wall |
+
+Do **not** change the PayFast Notify URL until the brand host (or whatever URL is in `NEXT_PUBLIC_APP_URL`) is publicly reachable without a login wall.
 
 ## Done
 
-- Vercel project renamed: `tammyshop` → **`mitchellscab`**
-- Production deployed (latest MitchellsCAB build)
+- Vercel project: **`mitchellscab`**
+- Production deployed (MitchellsCAB monorepo build)
 - PayFast keys present
-- Public site (open, no login wall): **https://tammyshop-six.vercel.app**
-- `NEXT_PUBLIC_APP_URL` set to that public URL (PayFast can reach it)
+- `NEXT_PUBLIC_APP_URL` set to the public production origin
 - Health: `payments.productionSafe: true`, `sandbox: true`
 
 ## Your smoke test (sandbox)
 
-1. Open https://tammyshop-six.vercel.app  
+1. Open the public production URL (`NEXT_PUBLIC_APP_URL`, ideally https://mitchellscab.vercel.app)  
 2. Log in: `customer@mitchellscab.co.za` / `Demo1234!`  
 3. Book → complete trip → **Pay with Card**  
 4. Pay on PayFast sandbox  
@@ -21,17 +29,20 @@
 
 Notify URL PayFast should use:
 
-`https://tammyshop-six.vercel.app/api/webhooks/payfast`
+`{NEXT_PUBLIC_APP_URL}/api/webhooks/payfast`
 
-## About mitchellscab.vercel.app
+Example when brand host is public:
 
-That alias exists but is behind **Vercel SSO** (login wall). PayFast cannot talk to a locked site.
+`https://mitchellscab.vercel.app/api/webhooks/payfast`
 
-To make `https://mitchellscab.vercel.app` the public brand URL later:
+## Cut over / unlock brand host
+
+If `mitchellscab.vercel.app` shows a Vercel login wall, PayFast cannot talk to it.
 
 1. Vercel → mitchellscab → **Settings → Deployment Protection** → turn off for Production (or allow public)  
 2. Set `NEXT_PUBLIC_APP_URL=https://mitchellscab.vercel.app`  
-3. Redeploy  
+3. Update PayFast Notify URL to `https://mitchellscab.vercel.app/api/webhooks/payfast`  
+4. Redeploy  
 
 ## Live money (later)
 

@@ -27,6 +27,7 @@ export type RiderTripLiveProps = {
   driverPhone: string | null;
   driverPhotoUrl: string | null;
   driverRating: number | null;
+  driverBadges?: { id: string; label: string }[];
   vehicleLabel: string | null;
   verified?: boolean;
   passengerNote?: string | null;
@@ -260,6 +261,18 @@ export function RiderTripLive(props: RiderTripLiveProps) {
               </div>
               {props.vehicleLabel ? (
                 <p className="truncate text-sm text-text-secondary">{props.vehicleLabel}</p>
+              ) : null}
+              {props.driverBadges && props.driverBadges.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {props.driverBadges.map((b) => (
+                    <span
+                      key={b.id}
+                      className="rounded-full bg-mustard/30 px-2 py-0.5 text-[10px] font-semibold text-ink"
+                    >
+                      {b.label}
+                    </span>
+                  ))}
+                </div>
               ) : null}
               {props.verified ? (
                 <p className="mt-0.5 text-xs font-medium text-[#2D9CFF]">Verified driver</p>

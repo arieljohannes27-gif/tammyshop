@@ -22,7 +22,8 @@ export type FeatureFlag =
   | "SAFEJOURNEY"
   | "PARENT_BOOKING"
   | "DRIVER_WALLET"
-  | "LOYALTY";
+  | "LOYALTY"
+  | "RIDE_LUXURY";
 
 /** Global defaults — only Ride (+ shipped wallet/SafeJourney primitives) in Year-1-A. */
 export const FEATURE_DEFAULTS: Record<FeatureFlag, boolean> = {
@@ -35,6 +36,7 @@ export const FEATURE_DEFAULTS: Record<FeatureFlag, boolean> = {
   PARENT_BOOKING: true,
   DRIVER_WALLET: true,
   LOYALTY: false,
+  RIDE_LUXURY: false,
 };
 
 function parseBool(raw: string | undefined, defaultValue: boolean) {

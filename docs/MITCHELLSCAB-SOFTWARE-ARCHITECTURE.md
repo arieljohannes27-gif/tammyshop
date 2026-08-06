@@ -64,8 +64,6 @@ The product must feel as simple as the best global e-hailing apps (Uber, Bolt, i
 | Deploy | Vercel (web) + Supabase (data) | Fast launch; scale edges later |
 | Observability | Structured logs + Sentry + analytics | Production reliability |
 
-**Legacy note:** The current repository was TammyShop (inventory). Architecture mandates a **clean break**: reuse only infrastructure patterns (auth shell, UI primitives, PayFast crypto helpers, Postgres), not domain models.
-
 ## 1.5 Long-term vision
 
 1. **Suburb OS:** Own Mitchells Plain reliability and trust.  
@@ -876,7 +874,7 @@ mitchellscab/
 **Goal:** Real rides with cash + PayFast, verified drivers, 10% commission.
 
 Includes:
-- Purge TammyShop domain; MitchellsCAB shell
+- MitchellsCAB shell (auth, maps, trips, wallets)
 - Auth roles: Customer, Driver, Admin
 - Maps pickup/drop-off + quotes
 - Booking → SEARCHING → Accept → lifecycle → Complete

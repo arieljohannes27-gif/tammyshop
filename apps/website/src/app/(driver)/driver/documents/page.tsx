@@ -22,6 +22,7 @@ export default function DriverDocumentsPage() {
   const [model, setModel] = useState("Corolla");
   const [colour, setColour] = useState("White");
   const [plate, setPlate] = useState("");
+  const [rideClass, setRideClass] = useState("SEDAN");
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,6 +63,7 @@ export default function DriverDocumentsPage() {
         form.set("model", model);
         form.set("colour", colour);
         form.set("plateNumber", plate.trim());
+        form.set("rideClass", rideClass);
       }
       const res = await fetch("/api/v1/driver/documents", { method: "POST", body: form });
       const data = await res.json();
@@ -145,6 +147,15 @@ export default function DriverDocumentsPage() {
         </div>
         {(type === "VEHICLE_REG" || type === "VEHICLE_PHOTO") && (
           <>
+            <div>
+              <Label>Vehicle type</Label>
+              <Select className="mt-1" value={rideClass} onChange={(e) => setRideClass(e.target.value)}>
+                <option value="HATCHBACK">Hatchback (small · up to 4)</option>
+                <option value="SEDAN">Sedan (everyday · up to 4)</option>
+                <option value="SEVEN_SEATER">7-seater (group · up to 7)</option>
+              </Select>
+              <p className="mt-1 text-xs text-text-muted">Luxury opens later when the fleet is ready.</p>
+            </div>
             <Input placeholder="Make" value={make} onChange={(e) => setMake(e.target.value)} />
             <Input placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} />
             <Input placeholder="Colour" value={colour} onChange={(e) => setColour(e.target.value)} />

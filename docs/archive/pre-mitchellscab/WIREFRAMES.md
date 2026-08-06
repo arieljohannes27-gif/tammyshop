@@ -1,6 +1,7 @@
-# Smart Inventory OS — Wireframe Specification v1.0
+# Archived — historical inventory wireframes (pre-MitchellsCAB)
 
-**Status:** Design in progress  
+**Status:** Frozen · not product truth for MitchellsCAB  
+
 **Aligned with:** Architecture v1.8 · Brand Brief v1.1 · Database Schema v1.0  
 **Platform:** Mobile-first (390×844 reference) · Online-first
 

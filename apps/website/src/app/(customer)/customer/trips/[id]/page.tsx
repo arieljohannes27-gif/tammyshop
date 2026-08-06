@@ -232,6 +232,10 @@ function CustomerTripInner() {
       driverPhone={driverPhone}
       driverPhotoUrl={trip.driver?.user?.avatarUrl || null}
       driverRating={trip.driver?.ratingAvg != null ? Number(trip.driver.ratingAvg) : null}
+      driverBadges={(trip.driver?.badges || []).map((b: { badgeId: string; label: string }) => ({
+        id: b.badgeId,
+        label: b.label,
+      }))}
       vehicleLabel={vehicleLabel(trip.vehicle)}
       verified={Boolean(trip.driver)}
       passengerNote={passengerNote}

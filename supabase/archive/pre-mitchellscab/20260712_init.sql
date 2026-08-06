@@ -1,5 +1,4 @@
--- TammyShop initial schema (Supabase / PostgreSQL)
--- Apply with: psql $DATABASE_URL -f supabase/migrations/20260712_init.sql
+-- Historical inventory schema (archived — do not apply to MitchellsCAB)
 -- Or use Prisma: npm run db:push
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";

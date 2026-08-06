@@ -4,7 +4,7 @@
 **Status:** Ops package ready — 2026-08-03  
 **Local check:** keys present · `productionSafe: true` · sandbox on · target `NEXT_PUBLIC_APP_URL=https://mitchellscab.vercel.app`  
 
-**Live blocker:** `mitchellscab.vercel.app` not deployed yet — working host is still `tammyshop-six.vercel.app`. Finish steps: [PF-FINISH-CHECKLIST.md](./PF-FINISH-CHECKLIST.md)  
+**Live blocker:** Brand host `mitchellscab.vercel.app` must be public (no Vercel Deployment Protection) so PayFast ITN can reach it. Until then, `NEXT_PUBLIC_APP_URL` must stay on whichever production origin is open. Finish steps: [PF-FINISH-CHECKLIST.md](./PF-FINISH-CHECKLIST.md)  
 **Depends on:** P4 (payment truth), A1 PaymentPort  
 **Scope:** Merchant keys on Vercel · HTTPS app URL · health gate · sandbox → live  
 **Out of scope:** Committing secrets · changing cash path · new card providers

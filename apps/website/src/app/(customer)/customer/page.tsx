@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Input, Label, PageHeader, Skeleton } from "@/components/ui";
+import { ChevronDown } from "lucide-react";
+import { Button, Input, Label, Skeleton } from "@/components/ui";
+import { Money, StatusChip } from "@/components/ds";
 import { PlaceField, type SelectedPlace } from "@/components/cab/PlaceField";
 import { RideMap } from "@/components/cab/RideMap";
-import { formatCurrency } from "@/lib/utils";
 
 type Community = {
   id: string;
@@ -16,44 +17,33 @@ type Community = {
   centerLat: number;
   centerLng: number;
 };
-type Favourite = { id: string; label: string; address: string; lat: number; lng: number };
 
-function defaultPlacesFor(c: Community): { pickup: SelectedPlace; dropoff: SelectedPlace } {
-  if (c.slug === "athlone") {
-    return {
-      pickup: {
-        id: "local-athlone-stadium",
-        label: "Athlone Stadium",
-        address: "Athlone Stadium, Cape Town",
-        lat: -33.9615,
-        lng: 18.512,
-      },
-      dropoff: {
-        id: "local-goldies",
-        label: "Gatesville",
-        address: "Gatesville, Athlone",
-        lat: -33.972,
-        lng: 18.518,
-      },
-    };
-  }
-  return {
-    pickup: {
-      id: "local-az-berman",
-      label: "AZ Berman Drive",
-      address: "AZ Berman Drive, Mitchells Plain",
-      lat: -34.0482,
-      lng: 18.6178,
-    },
-    dropoff: {
-      id: "local-town-centre",
-      label: "Town Centre",
-      address: "Town Centre, Mitchells Plain",
-      lat: -34.0505,
-      lng: 18.6285,
-    },
-  };
-}
+type Favourite = {
+  id: string;
+  label: string;
+  kind?: string;
+  address: string;
+  lat: number;
+  lng: number;
+};
+
+type Recent = {
+  id: string;
+  label: string;
+  address: string;
+  lat: number;
+  lng: number;
+};
+
+type RideClassId = "HATCHBACK" | "SEDAN" | "SEVEN_SEATER" | "LUXURY";
+
+type RideClassOption = {
+  id: RideClassId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  seats: number;
+};
 
 function greeting() {
   const hour = new Date().getHours();
@@ -62,38 +52,69 @@ function greeting() {
   return "Good evening";
 }
 
+function firstName(full?: string | null) {
+  if (!full?.trim()) return null;
+  return full.trim().split(/\s+/)[0];
+}
+
+function toPlace(p: { id: string; label: string; address: string; lat: number; lng: number }): SelectedPlace {
+  return { id: p.id, label: p.label, address: p.address, lat: p.lat, lng: p.lng };
+}
+
+/**
+ * DS2 — Customer book spine.
+ * Map-forward · one primary CTA · progressive disclosure for advanced options.
+ */
 export default function CustomerBookPage() {
   const router = useRouter();
   const [communities, setCommunities] = useState<Community[]>([]);
   const [community, setCommunity] = useState<Community | null>(null);
-  const [upcomingLabel, setUpcomingLabel] = useState<string | null>(null);
   const [favourites, setFavourites] = useState<Favourite[]>([]);
-  const defaults = defaultPlacesFor({
-    id: "",
-    name: "Mitchells Plain",
-    slug: "mitchells-plain",
-    centerLat: -34.05,
-    centerLng: 18.62,
-  });
-  const [pickup, setPickup] = useState<SelectedPlace | null>(defaults.pickup);
-  const [dropoff, setDropoff] = useState<SelectedPlace | null>(defaults.dropoff);
+  const [recents, setRecents] = useState<Recent[]>([]);
+  const [userName, setUserName] = useState<string | null>(null);
+  const [pickup, setPickup] = useState<SelectedPlace | null>(null);
+  const [dropoff, setDropoff] = useState<SelectedPlace | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD">("CASH");
   const [promoCode, setPromoCode] = useState("");
   const [bookForOther, setBookForOther] = useState(false);
   const [passengerName, setPassengerName] = useState("");
   const [passengerIsChild, setPassengerIsChild] = useState(false);
   const [parentBookingEnabled, setParentBookingEnabled] = useState(false);
+  const [rideClasses, setRideClasses] = useState<RideClassOption[]>([]);
+  const [rideClass, setRideClass] = useState<RideClassId>("SEDAN");
   const [quote, setQuote] = useState<{
     estimatedFareCents: number;
     distanceMeters: number;
     durationSeconds: number;
     path?: { lat: number; lng: number }[];
+    rideClass?: RideClassId;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [quoting, setQuoting] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const hello = useMemo(() => greeting(), []);
+  const name = firstName(userName);
+
+  const home = favourites.find((f) => f.kind === "HOME" || f.label.toLowerCase() === "home");
+  const work = favourites.find((f) => f.kind === "WORK" || f.label.toLowerCase() === "work");
+  const school = favourites.find((f) => f.kind === "SCHOOL" || f.label.toLowerCase() === "school");
+
+  const shortcuts: SelectedPlace[] = useMemo(() => {
+    const out: SelectedPlace[] = [];
+    for (const r of recents.slice(0, 5)) out.push(toPlace(r));
+    for (const f of favourites.slice(0, 4)) {
+      if (!out.some((p) => p.address === f.address)) out.push(toPlace(f));
+    }
+    return out;
+  }, [recents, favourites]);
 
   useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => setUserName(d.user?.fullName || null))
+      .catch(() => undefined);
+
     fetch("/api/v1/communities")
       .then((r) => r.json())
       .then((d) => {
@@ -105,53 +126,99 @@ export default function CustomerBookPage() {
           list[0] ||
           null;
         setCommunity(preferred);
-        if (preferred) {
-          const places = defaultPlacesFor(preferred);
-          setPickup(places.pickup);
-          setDropoff(places.dropoff);
-        }
-        const next = d.upcoming?.[0];
-        setUpcomingLabel(next ? `${next.name} (${next.claimLabel || next.launchStatus})` : null);
       });
+
     fetch("/api/v1/customer/favourites")
       .then((r) => r.json())
       .then((d) => setFavourites(d.favourites || []))
       .catch(() => undefined);
+
+    fetch("/api/v1/customer/recents")
+      .then((r) => r.json())
+      .then((d) => setRecents(d.recents || []))
+      .catch(() => undefined);
+
     fetch("/api/v1/flags")
       .then((r) => r.json())
       .then((d) => setParentBookingEnabled(Boolean(d.features?.PARENT_BOOKING)))
       .catch(() => undefined);
+
+    fetch("/api/v1/ride-classes")
+      .then((r) => r.json())
+      .then((d) => {
+        const list: RideClassOption[] = d.rideClasses || [];
+        setRideClasses(list);
+        if (list.length && !list.some((c) => c.id === "SEDAN")) {
+          setRideClass(list[0]!.id);
+        }
+      })
+      .catch(() => undefined);
   }, []);
 
-  function selectCommunity(c: Community) {
-    setCommunity(c);
-    const places = defaultPlacesFor(c);
-    setPickup(places.pickup);
-    setDropoff(places.dropoff);
-    setQuote(null);
-  }
+  const recordRecent = useCallback(async (place: SelectedPlace) => {
+    try {
+      await fetch("/api/v1/customer/recents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: place.label,
+          address: place.address,
+          lat: place.lat,
+          lng: place.lng,
+        }),
+      });
+    } catch {
+      /* non-blocking */
+    }
+  }, []);
 
-  function applyFavourite(fav: Favourite, target: "pickup" | "dropoff") {
-    const place: SelectedPlace = {
-      id: fav.id,
-      label: fav.label,
-      address: fav.address,
-      lat: fav.lat,
-      lng: fav.lng,
-    };
-    if (target === "pickup") setPickup(place);
-    else setDropoff(place);
-    setQuote(null);
-  }
+  const getQuote = useCallback(
+    async (from: SelectedPlace, to: SelectedPlace) => {
+      if (!community) return;
+      setQuoting(true);
+      setError(null);
+      try {
+        const res = await fetch("/api/v1/pricing/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            communityId: community.id,
+            pickup: { lat: from.lat, lng: from.lng, address: from.address },
+            dropoff: { lat: to.lat, lng: to.lng, address: to.address },
+            promoCode: promoCode || undefined,
+            rideClass,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Quote failed");
+        setQuote(data.quote);
+        void recordRecent(from);
+        void recordRecent(to);
+      } catch (e) {
+        setQuote(null);
+        setError(e instanceof Error ? e.message : "Failed");
+      } finally {
+        setQuoting(false);
+      }
+    },
+    [community, promoCode, rideClass, recordRecent],
+  );
 
-  function onPickupChange(place: SelectedPlace | null) {
-    setPickup(place);
-    setQuote(null);
-  }
+  useEffect(() => {
+    if (!pickup || !dropoff || !community) return;
+    const t = setTimeout(() => {
+      void getQuote(pickup, dropoff);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [pickup, dropoff, community, promoCode, rideClass, getQuote]);
 
-  function onDropoffChange(place: SelectedPlace | null) {
-    setDropoff(place);
-    setQuote(null);
+  function applySaved(fav: Favourite | undefined) {
+    if (!fav) {
+      setError("Save this place under Places first (Home, Work, or School).");
+      return;
+    }
+    setDropoff(toPlace(fav));
+    setError(null);
   }
 
   async function useCurrentLocation() {
@@ -162,48 +229,46 @@ export default function CustomerBookPage() {
     setLoading(true);
     setError(null);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setPickup({
-          id: "current-location",
-          label: "Current location",
-          address: "Current location",
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
-        setQuote(null);
-        setLoading(false);
+      async (pos) => {
+        try {
+          const res = await fetch("/api/v1/places/autocomplete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+            }),
+          });
+          const data = await res.json();
+          if (data.place) {
+            setPickup(data.place);
+          } else {
+            setPickup({
+              id: "current-location",
+              label: "Current location",
+              address: "Current location",
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+            });
+          }
+        } catch {
+          setPickup({
+            id: "current-location",
+            label: "Current location",
+            address: "Current location",
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          });
+        } finally {
+          setLoading(false);
+        }
       },
       () => {
-        setError("Could not get your location");
+        setError("Could not get your location — check browser permissions");
         setLoading(false);
       },
-      { enableHighAccuracy: true, timeout: 10000 },
+      { enableHighAccuracy: true, timeout: 12000 },
     );
-  }
-
-  async function getQuote() {
-    if (!community || !pickup || !dropoff) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await fetch("/api/v1/pricing/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          communityId: community.id,
-          pickup: { lat: pickup.lat, lng: pickup.lng, address: pickup.address },
-          dropoff: { lat: dropoff.lat, lng: dropoff.lng, address: dropoff.address },
-          promoCode: promoCode || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Quote failed");
-      setQuote(data.quote);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
-    } finally {
-      setLoading(false);
-    }
   }
 
   async function requestRide() {
@@ -223,12 +288,12 @@ export default function CustomerBookPage() {
           bookedForOther: bookForOther || undefined,
           passengerName: bookForOther ? passengerName.trim() : undefined,
           passengerIsChild: bookForOther ? passengerIsChild : undefined,
+          rideClass,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed");
       if (typeof data.offers === "number" && data.offers === 0) {
-        // Still navigate — Y1A refresh will claim when a driver goes online
         sessionStorage.setItem(`mc-trip-no-offers-${data.trip.id}`, "1");
       }
       router.push(`/customer/trips/${data.trip.id}`);
@@ -242,98 +307,138 @@ export default function CustomerBookPage() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-72 w-full" />
+        <Skeleton className="h-[52vh] w-full" />
       </div>
     );
   }
 
+  const etaMin = quote ? Math.max(1, Math.round(quote.durationSeconds / 60)) : null;
+  const bias = { lat: community.centerLat, lng: community.centerLng };
+  const canBook = Boolean(quote) && !quoting && !loading;
+
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-sm text-text-secondary">{hello}</p>
-        <h2 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Where are you headed today?
-        </h2>
+    <div className="-mx-4 flex min-h-[calc(100dvh-8rem)] flex-col sm:-mx-0">
+      {/* Map is the product */}
+      <div className="relative min-h-[42vh] flex-1 overflow-hidden sm:min-h-[48vh] sm:rounded-[24px]">
+        <RideMap
+          pickup={pickup}
+          dropoff={dropoff}
+          path={quote?.path}
+          height={420}
+          className="h-full min-h-[42vh] rounded-none sm:min-h-[48vh] sm:rounded-[24px]"
+        />
+        <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-paper/90 to-transparent px-4 pb-10 pt-3 sm:px-5 sm:pt-4">
+          <p className="pointer-events-auto text-sm text-text-secondary">
+            {hello}
+            {name ? `, ${name}` : ""}
+          </p>
+          <h1 className="pointer-events-auto mt-0.5 font-display text-2xl font-semibold tracking-tight text-ink">
+            Where to?
+          </h1>
+        </div>
+      </div>
+
+      {/* Bottom sheet — one job */}
+      <div className="relative z-10 -mt-6 rounded-t-[28px] bg-paper px-4 pb-6 pt-5 shadow-[0_-12px_40px_rgba(17,17,17,0.08)] sm:mt-4 sm:rounded-[22px] sm:shadow-[0_8px_30px_rgba(17,17,17,0.06)]">
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border sm:hidden" />
+
         {communities.length > 1 ? (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mb-3 flex flex-wrap gap-2">
             {communities.map((c) => (
               <button
                 key={c.id}
                 type="button"
-                onClick={() => selectCommunity(c)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  community?.id === c.id
-                    ? "bg-mustard text-ink"
-                    : "bg-silver text-text-secondary hover:text-ink"
+                onClick={() => {
+                  setCommunity(c);
+                  setQuote(null);
+                }}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  community?.id === c.id ? "bg-mustard text-ink" : "bg-silver text-text-secondary"
                 }`}
               >
                 {c.name}
-                {c.isPilot ? " · pilot" : ""}
               </button>
             ))}
           </div>
         ) : (
-          <p className="mt-1 text-sm text-text-secondary">
-            {community?.claimLabel || community?.name}
-          </p>
+          <StatusChip tone="neutral" className="mb-3">
+            {community.claimLabel || community.name}
+          </StatusChip>
         )}
-        {upcomingLabel ? (
-          <p className="mt-2 text-xs text-text-muted">Next area on the ladder: {upcomingLabel}</p>
-        ) : null}
-      </div>
 
-      <RideMap pickup={pickup} dropoff={dropoff} path={quote?.path} height={240} />
-
-      <Card elevated className="space-y-4 p-6">
-        <div className="flex items-center justify-between gap-2">
-          <PlaceField label="Pickup" value={pickup} onChange={onPickupChange} placeholder="Search Mitchells Plain…" />
+        <div className="mb-3 grid grid-cols-3 gap-2">
+          {[
+            { key: "home", label: "Home", fav: home },
+            { key: "work", label: "Work", fav: work },
+            { key: "school", label: "School", fav: school },
+          ].map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={() => applySaved(chip.fav)}
+              className={`rounded-[16px] py-3 text-center text-sm font-medium transition active:scale-[0.98] ${
+                chip.fav ? "bg-silver text-ink hover:bg-mustard/35" : "border border-dashed border-border text-text-muted"
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={useCurrentLocation} disabled={loading}>
-          Use current location
-        </Button>
 
-        <PlaceField label="Destination" value={dropoff} onChange={onDropoffChange} placeholder="Where to?" />
-
-        {favourites.length ? (
+        <div className="space-y-3">
           <div>
-            <p className="text-xs font-medium text-text-muted">Saved places</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {favourites.slice(0, 6).map((fav) => (
-                <div key={fav.id} className="flex gap-1">
-                  <button
-                    type="button"
-                    className="rounded-full bg-silver px-3 py-1.5 text-xs font-medium text-ink"
-                    onClick={() => applyFavourite(fav, "pickup")}
-                  >
-                    Pickup: {fav.label}
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-text-secondary"
-                    onClick={() => applyFavourite(fav, "dropoff")}
-                  >
-                    To: {fav.label}
-                  </button>
-                </div>
-              ))}
+            <div className="mb-1 flex items-center justify-between">
+              <Label>Pickup</Label>
+              <button
+                type="button"
+                className="text-xs font-medium text-ink underline-offset-2 hover:underline"
+                onClick={useCurrentLocation}
+                disabled={loading}
+              >
+                Use current location
+              </button>
             </div>
+            <PlaceField
+              value={pickup}
+              onChange={setPickup}
+              placeholder="Pickup address…"
+              bias={bias}
+              shortcuts={shortcuts}
+            />
+          </div>
+          <div>
+            <Label>Destination</Label>
+            <div className="mt-1">
+              <PlaceField
+                value={dropoff}
+                onChange={setDropoff}
+                placeholder="Where are you going?"
+                bias={bias}
+                shortcuts={shortcuts}
+                autoFocus
+              />
+            </div>
+          </div>
+        </div>
+
+        {rideClasses.length > 1 ? (
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {rideClasses.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setRideClass(c.id)}
+                className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition ${
+                  rideClass === c.id ? "bg-ink text-paper" : "bg-silver text-text-secondary"
+                }`}
+              >
+                {c.shortLabel || c.label}
+              </button>
+            ))}
           </div>
         ) : null}
 
-        <div>
-          <Label>Promo code</Label>
-          <Input
-            className="mt-1"
-            value={promoCode}
-            onChange={(e) => {
-              setPromoCode(e.target.value);
-              setQuote(null);
-            }}
-            placeholder="PLAIN10"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2">
           {(["CASH", "CARD"] as const).map((m) => (
             <button
               key={m}
@@ -341,8 +446,8 @@ export default function CustomerBookPage() {
               onClick={() => setPaymentMethod(m)}
               className={`rounded-[16px] border px-3 py-3 text-sm font-medium transition ${
                 paymentMethod === m
-                  ? "border-mustard bg-mustard/30 text-ink"
-                  : "border-border text-text-secondary hover:bg-silver"
+                  ? "border-mustard bg-mustard/25 text-ink"
+                  : "border-border text-text-secondary"
               }`}
             >
               {m === "CASH" ? "Cash" : "Card"}
@@ -350,71 +455,78 @@ export default function CustomerBookPage() {
           ))}
         </div>
 
-        {parentBookingEnabled ? (
-          <div className="space-y-3 rounded-[18px] border border-border p-4">
-            <label className="flex items-center gap-2 text-sm font-medium text-ink">
-              <input
-                type="checkbox"
-                checked={bookForOther}
-                onChange={(e) => setBookForOther(e.target.checked)}
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          className="mt-3 flex w-full items-center justify-center gap-1 text-sm text-text-secondary"
+        >
+          More options
+          <ChevronDown className={`h-4 w-4 transition ${moreOpen ? "rotate-180" : ""}`} />
+        </button>
+
+        {moreOpen ? (
+          <div className="mt-3 space-y-3 border-t border-border pt-3">
+            <div>
+              <Label>Promo code</Label>
+              <Input
+                className="mt-1"
+                value={promoCode}
+                onChange={(e) => setPromoCode(e.target.value)}
+                placeholder="Optional"
               />
-              Book for someone else (SafeJourney™)
-            </label>
-            {bookForOther ? (
-              <>
-                <div>
-                  <Label>Passenger name</Label>
-                  <Input
-                    className="mt-1"
-                    value={passengerName}
-                    onChange={(e) => setPassengerName(e.target.value)}
-                    placeholder="Who is riding?"
-                  />
-                </div>
-                <label className="flex items-center gap-2 text-sm text-text-secondary">
+            </div>
+            {parentBookingEnabled ? (
+              <div className="space-y-3 rounded-[18px] bg-silver/80 p-4">
+                <label className="flex items-center gap-2 text-sm font-medium text-ink">
                   <input
                     type="checkbox"
-                    checked={passengerIsChild}
-                    onChange={(e) => setPassengerIsChild(e.target.checked)}
+                    checked={bookForOther}
+                    onChange={(e) => setBookForOther(e.target.checked)}
                   />
-                  Passenger is a child
+                  Book for someone else (SafeJourney™)
                 </label>
-                <p className="text-xs text-text-muted">
-                  Trusted contacts get driver details and live track updates when the ride is assigned.
-                </p>
-              </>
+                {bookForOther ? (
+                  <>
+                    <Input
+                      value={passengerName}
+                      onChange={(e) => setPassengerName(e.target.value)}
+                      placeholder="Passenger name"
+                    />
+                    <label className="flex items-center gap-2 text-sm text-text-secondary">
+                      <input
+                        type="checkbox"
+                        checked={passengerIsChild}
+                        onChange={(e) => setPassengerIsChild(e.target.checked)}
+                      />
+                      Passenger is a child
+                    </label>
+                  </>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}
 
+        {quoting ? <p className="mt-3 text-sm text-text-muted">Getting fare…</p> : null}
+
         {quote ? (
-          <div className="rounded-[18px] bg-silver p-4">
-            <p className="font-display text-2xl font-bold tabular text-ink">
-              {formatCurrency(quote.estimatedFareCents)}
-            </p>
-            <p className="text-sm text-text-secondary">
-              {(quote.distanceMeters / 1000).toFixed(1)} km · about {Math.round(quote.durationSeconds / 60)} min
+          <div className="mt-4 flex items-end justify-between gap-3 rounded-[18px] bg-silver px-4 py-4">
+            <div>
+              <p className="text-xs font-medium text-text-secondary">Estimated fare</p>
+              <Money cents={quote.estimatedFareCents} size="lg" />
+            </div>
+            <p className="pb-1 text-sm text-text-secondary">
+              {(quote.distanceMeters / 1000).toFixed(1)} km · ~{etaMin} min
             </p>
           </div>
         ) : null}
 
-        {error ? <p className="text-sm text-danger">{error}</p> : null}
+        {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
 
-        <div className="flex flex-col gap-2">
-          <Button size="lg" className="w-full" onClick={getQuote} disabled={loading || !pickup || !dropoff}>
-            See fare
-          </Button>
-          <Button
-            size="lg"
-            className="w-full"
-            variant="secondary"
-            onClick={requestRide}
-            disabled={loading || !quote}
-          >
-            Confirm ride
-          </Button>
-        </div>
-      </Card>
+        <Button size="lg" className="mt-4 w-full" onClick={requestRide} disabled={!canBook}>
+          {loading ? "Requesting…" : quote ? "Confirm ride" : "Enter destination"}
+        </Button>
+      </div>
     </div>
   );
 }

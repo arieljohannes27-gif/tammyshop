@@ -1,6 +1,6 @@
-/** @deprecated Prefer `@mitchellscab/maps` (A3). */
+/** Location Engine façade for the website — never call Google from here. */
 
-import { getMaps } from "@mitchellscab/maps";
+import { getLocationEngine, type LatLng } from "@mitchellscab/maps";
 
 export type PlaceResult = {
   id: string;
@@ -25,12 +25,25 @@ function toPlaceResult(p: {
   };
 }
 
-export async function autocompletePlaces(query: string): Promise<PlaceResult[]> {
-  const results = await getMaps().autocomplete(query);
+export async function autocompletePlaces(
+  query: string,
+  bias?: LatLng,
+  sessionToken?: string,
+): Promise<PlaceResult[]> {
+  const results = await getLocationEngine().autocomplete(query, {
+    bias,
+    sessionToken,
+    limit: 8,
+  });
   return results.map(toPlaceResult);
 }
 
 export async function resolvePlaceDetails(placeId: string): Promise<PlaceResult | null> {
-  const result = await getMaps().placeDetails(placeId);
+  const result = await getLocationEngine().placeDetails(placeId);
+  return result ? toPlaceResult(result) : null;
+}
+
+export async function reverseGeocodePlace(point: LatLng): Promise<PlaceResult | null> {
+  const result = await getLocationEngine().reverseGeocode(point);
   return result ? toPlaceResult(result) : null;
 }

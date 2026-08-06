@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { getRouteMetrics } from "@/lib/maps";
-import { DEFAULT_FARE } from "@mitchellscab/types";
+import { DEFAULT_FARE, applyRideClassFare, type RideClass } from "@mitchellscab/types";
 import type { ServiceType, VehicleCategory } from "@prisma/client";
 import { resolveCommissionBps } from "@mitchellscab/journey";
 import { assertPickupInCommunity, getCommunityById } from "@mitchellscab/community";
+import { assertRideClassAllowed } from "@/lib/ride-classes";
 
 export async function quoteFare(params: {
   communityId: string;
@@ -12,9 +13,12 @@ export async function quoteFare(params: {
   promoCode?: string;
   serviceType?: ServiceType;
   vehicleCategory?: VehicleCategory;
+  rideClass?: RideClass;
 }) {
   const serviceType = params.serviceType ?? "RIDE";
   const vehicleCategory = params.vehicleCategory ?? "CAR";
+  const rideClass = (params.rideClass ?? "SEDAN") as RideClass;
+  assertRideClassAllowed(rideClass);
 
   const community = await getCommunityById(params.communityId);
   if (!community) throw new Error("COMMUNITY_NOT_FOUND");
@@ -49,6 +53,7 @@ export async function quoteFare(params: {
   const minutes = route.durationSeconds / 60;
   let fareCents = Math.round(base + km * perKm + minutes * perMin);
   fareCents = Math.max(fareCents, minimum);
+  fareCents = applyRideClassFare(fareCents, rideClass);
 
   let discountCents = 0;
   if (params.promoCode?.trim()) {
@@ -71,6 +76,7 @@ export async function quoteFare(params: {
   return {
     serviceType,
     vehicleCategory,
+    rideClass,
     distanceMeters: route.distanceMeters,
     durationSeconds: route.durationSeconds,
     estimatedFareCents: Math.max(0, fareCents - discountCents),

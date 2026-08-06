@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -15,6 +15,28 @@ import { colors, styles } from "./src/theme";
 
 type Screen = "boot" | "login" | "home";
 
+type RideClass = {
+  id: string;
+  label: string;
+  description: string;
+};
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function firstName(full?: string | null) {
+  if (!full?.trim()) return null;
+  return full.trim().split(/\s+/)[0];
+}
+
+/**
+ * D1 — Customer Expo book CX closer to website /customer:
+ * greeting · places · ride class · cash/card · fare before confirm.
+ */
 export default function App() {
   const [screen, setScreen] = useState<Screen>("boot");
   const [user, setUser] = useState<SessionPayload | null>(null);
@@ -24,10 +46,15 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [community, setCommunity] = useState<Community | null>(null);
   const [rideLive, setRideLive] = useState(true);
+  const [rideClasses, setRideClasses] = useState<RideClass[]>([]);
+  const [rideClass, setRideClass] = useState("SEDAN");
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD">("CASH");
   const [quoteCents, setQuoteCents] = useState<number | null>(null);
+  const [quoteMeta, setQuoteMeta] = useState<{ km: string; eta: string } | null>(null);
   const [tripId, setTripId] = useState<string | null>(null);
   const [pickupAddress, setPickupAddress] = useState("Town Centre, Mitchells Plain");
   const [dropoffAddress, setDropoffAddress] = useState("Westgate Mall, Mitchells Plain");
+  const hello = useMemo(() => greeting(), []);
 
   const bootstrap = useCallback(async () => {
     try {
@@ -47,11 +74,20 @@ export default function App() {
   }, []);
 
   async function loadHome() {
-    const [{ communities }, flags] = await Promise.all([api.communities(), api.flags()]);
+    const [{ communities }, flags, classesRes] = await Promise.all([
+      api.communities(),
+      api.flags(),
+      api.rideClasses().catch(() => ({ rideClasses: [] as RideClass[] })),
+    ]);
     const c =
       communities.find((x) => x.slug === "mitchells-plain") || communities[0] || null;
     setCommunity(c);
     setRideLive(Boolean(flags.features.RIDE));
+    const list = classesRes.rideClasses || [];
+    setRideClasses(list);
+    if (list.length && !list.some((x) => x.id === "SEDAN")) {
+      setRideClass(list[0]!.id);
+    }
   }
 
   useEffect(() => {
@@ -98,10 +134,17 @@ export default function App() {
         },
         serviceType: "RIDE",
         vehicleCategory: "CAR",
+        rideClass,
       });
       setQuoteCents(quote.estimatedFareCents);
+      setQuoteMeta({
+        km: `${(quote.distanceMeters / 1000).toFixed(1)} km`,
+        eta: `~${Math.max(1, Math.round(quote.durationSeconds / 60))} min`,
+      });
     } catch (e) {
       setError((e as ApiError).error || "Quote failed");
+      setQuoteCents(null);
+      setQuoteMeta(null);
     } finally {
       setBusy(false);
     }
@@ -114,7 +157,7 @@ export default function App() {
     try {
       const res = await api.requestRide({
         communityId: community.id,
-        paymentMethod: "CASH",
+        paymentMethod,
         pickup: {
           lat: community.centerLat,
           lng: community.centerLng,
@@ -125,6 +168,7 @@ export default function App() {
           lng: community.centerLng + 0.008,
           address: dropoffAddress,
         },
+        rideClass,
       });
       setTripId(res.trip.id);
     } catch (e) {
@@ -138,6 +182,7 @@ export default function App() {
     await api.logout();
     setUser(null);
     setQuoteCents(null);
+    setQuoteMeta(null);
     setTripId(null);
     setScreen("login");
   }
@@ -155,7 +200,7 @@ export default function App() {
     return (
       <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
         <Text style={styles.brand}>MitchellsCAB</Text>
-        <Text style={styles.sub}>Customer · Book a Ride. API: {API_URL}</Text>
+        <Text style={styles.sub}>Book a Ride · {API_URL.replace(/^https?:\/\//, "")}</Text>
         <Text style={styles.label}>Email</Text>
         <TextInput
           style={styles.input}
@@ -184,11 +229,21 @@ export default function App() {
     );
   }
 
+  const name = firstName(user?.fullName);
+
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-      <Text style={styles.brand}>MitchellsCAB</Text>
+    <ScrollView
+      contentContainerStyle={[styles.screen, { backgroundColor: colors.silver }]}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.sub}>
-        Hi {user?.fullName}. {community ? `${community.name} · ${community.city}` : "Loading area…"}
+        {hello}
+        {name ? `, ${name}` : ""}
+      </Text>
+      <Text style={[styles.brand, { marginTop: 4 }]}>Where are we taking you today?</Text>
+      <Text style={styles.sub}>
+        {community ? community.name : "Loading area…"}
+        {community?.city ? ` · ${community.city}` : ""}
       </Text>
 
       {!rideLive ? (
@@ -197,41 +252,108 @@ export default function App() {
           <Text style={styles.cardBody}>Feature flag RIDE is off on the API.</Text>
         </View>
       ) : (
-        <>
+        <View style={[styles.card, { backgroundColor: colors.paper }]}>
           <Text style={styles.label}>Pickup</Text>
           <TextInput style={styles.input} value={pickupAddress} onChangeText={setPickupAddress} />
           <Text style={styles.label}>Drop-off</Text>
           <TextInput style={styles.input} value={dropoffAddress} onChangeText={setDropoffAddress} />
+
+          {rideClasses.length > 0 ? (
+            <>
+              <Text style={styles.label}>Vehicle</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
+                {rideClasses.map((c) => {
+                  const on = rideClass === c.id;
+                  return (
+                    <Pressable
+                      key={c.id}
+                      onPress={() => {
+                        setRideClass(c.id);
+                        setQuoteCents(null);
+                        setQuoteMeta(null);
+                      }}
+                      style={{
+                        flexGrow: 1,
+                        minWidth: "28%",
+                        borderRadius: 16,
+                        borderWidth: 1,
+                        borderColor: on ? colors.mustard : colors.border,
+                        backgroundColor: on ? "rgba(255,199,44,0.35)" : colors.silver,
+                        padding: 12,
+                      }}
+                    >
+                      <Text style={{ fontWeight: "700", color: colors.ink, fontSize: 13 }}>{c.label}</Text>
+                      <Text style={{ marginTop: 2, fontSize: 11, color: colors.textSecondary }}>
+                        {c.description}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
+
+          <Text style={styles.label}>Pay with</Text>
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+            {(["CASH", "CARD"] as const).map((m) => {
+              const on = paymentMethod === m;
+              return (
+                <Pressable
+                  key={m}
+                  onPress={() => setPaymentMethod(m)}
+                  style={{
+                    flex: 1,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: on ? colors.mustard : colors.border,
+                    backgroundColor: on ? "rgba(255,199,44,0.3)" : colors.silver,
+                    paddingVertical: 14,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text style={{ fontWeight: "600", color: colors.ink }}>
+                    {m === "CASH" ? "Cash" : "Card"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
           <Pressable
             style={[styles.btn, busy && styles.btnDisabled]}
             disabled={busy || !community}
             onPress={() => void onQuote()}
           >
-            <Text style={styles.btnText}>Get fare estimate</Text>
+            <Text style={styles.btnText}>{busy ? "Getting fare…" : "Get fare estimate"}</Text>
           </Pressable>
 
           {quoteCents != null ? (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Estimate {formatRand(quoteCents)}</Text>
-              <Text style={styles.cardBody}>Cash payment · car · Ride</Text>
+            <View style={[styles.card, { marginTop: 16, backgroundColor: colors.silver }]}>
+              <Text style={[styles.brand, { fontSize: 28 }]}>{formatRand(quoteCents)}</Text>
+              <Text style={styles.cardBody}>
+                {quoteMeta ? `${quoteMeta.km} · ${quoteMeta.eta}` : "Estimate"}
+                {" · "}
+                {paymentMethod === "CASH" ? "Cash" : "Card"}
+              </Text>
               <Pressable
                 style={[styles.btn, busy && styles.btnDisabled]}
                 disabled={busy}
                 onPress={() => void onRequest()}
               >
-                <Text style={styles.btnText}>Book a Ride</Text>
+                <Text style={styles.btnText}>Confirm ride</Text>
               </Pressable>
             </View>
           ) : null}
 
           {tripId ? (
-            <View style={styles.card}>
+            <View style={[styles.card, { marginTop: 12, backgroundColor: colors.silver }]}>
               <Text style={styles.cardTitle}>Request sent</Text>
-              <Text style={styles.cardBody}>Trip {tripId}</Text>
+              <Text style={styles.cardBody}>
+                Drivers nearby will get your offer. Trip {tripId.slice(0, 8)}…
+              </Text>
             </View>
           ) : null}
-        </>
+        </View>
       )}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}

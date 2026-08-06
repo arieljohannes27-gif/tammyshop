@@ -13,7 +13,10 @@ export async function GET() {
     const session = await requireRole("DRIVER");
     const driver = await prisma.driverProfile.findUnique({
       where: { userId: session.userId },
-      include: { vehicles: { where: { isActive: true }, take: 1 } },
+      include: {
+        vehicles: { where: { isActive: true }, take: 1 },
+        user: { select: { fullName: true, avatarUrl: true, phone: true } },
+      },
     });
     if (!driver) return NextResponse.json({ error: "No driver profile" }, { status: 400 });
 

@@ -3,9 +3,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: smartinventory
-      POSTGRES_PASSWORD: smartinventory
-      POSTGRES_DB: smart_inventory_os
+      POSTGRES_USER: mitchellscab
+      POSTGRES_PASSWORD: mitchellscab
+      POSTGRES_DB: mitchellscab
     ports:
       - "5433:5432"
     volumes:
