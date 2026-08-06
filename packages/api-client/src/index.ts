@@ -118,6 +118,7 @@ export class ApiClient {
     promoCode?: string;
     serviceType?: string;
     vehicleCategory?: string;
+    rideClass?: string;
   }) {
     return this.request<{
       quote: {
@@ -125,6 +126,7 @@ export class ApiClient {
         distanceMeters: number;
         durationSeconds: number;
         discountCents?: number;
+        rideClass?: string;
       };
     }>("/api/v1/pricing/quote", {
       method: "POST",
@@ -139,11 +141,76 @@ export class ApiClient {
     dropoff: { lat: number; lng: number; address: string };
     serviceType?: "RIDE";
     vehicleCategory?: "CAR";
+    rideClass?: string;
   }) {
     return this.request<{ trip: { id: string; status: string }; request: unknown }>(
       "/api/v1/trips/requests",
-      { method: "POST", body: JSON.stringify({ ...body, serviceType: "RIDE", vehicleCategory: "CAR" }) },
+      {
+        method: "POST",
+        body: JSON.stringify({ ...body, serviceType: "RIDE", vehicleCategory: "CAR" }),
+      },
     );
+  }
+
+  rideClasses() {
+    return this.request<{
+      rideClasses: Array<{
+        id: string;
+        label: string;
+        shortLabel: string;
+        description: string;
+        seats: number;
+      }>;
+    }>("/api/v1/ride-classes");
+  }
+
+  driverProfile() {
+    return this.request<{
+      driver: {
+        status: string;
+        statusLabel: string;
+        statusDetail: string | null;
+        bio: string | null;
+        isOnline: boolean;
+        ratingAvg: number;
+        ratingCount: number;
+        community: { name: string };
+      };
+      user: {
+        fullName: string;
+        email: string | null;
+        phone: string | null;
+        avatarUrl: string | null;
+      };
+      vehicle: {
+        make: string;
+        model: string;
+        colour: string;
+        plateNumber: string;
+        rideClassLabel: string;
+        isActive: boolean;
+      } | null;
+      hasVehicle: boolean;
+    }>("/api/v1/driver/profile");
+  }
+
+  updateDriverProfile(body: {
+    fullName?: string;
+    phone?: string | null;
+    bio?: string | null;
+    vehicle?: {
+      make?: string;
+      model?: string;
+      colour?: string;
+      plateNumber?: string;
+      year?: number | null;
+      rideClass?: string;
+    };
+  }) {
+    return this.request<Record<string, unknown>>("/api/v1/driver/profile", {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
   }
 
   trip(id: string) {

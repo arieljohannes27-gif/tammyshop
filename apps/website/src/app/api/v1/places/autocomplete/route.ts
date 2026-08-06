@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authErrorResponse, requireSession } from "@/lib/auth";
-import { autocompletePlaces, resolvePlaceDetails } from "@/lib/places";
+import { autocompletePlaces, resolvePlaceDetails, reverseGeocodePlace } from "@/lib/places";
+import { locationEngineStatus } from "@mitchellscab/maps";
 
 export async function GET(req: Request) {
   try {
@@ -9,6 +10,13 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const q = searchParams.get("q") || "";
     const placeId = searchParams.get("placeId");
+    const sessionToken = searchParams.get("sessionToken") || undefined;
+    const biasLat = searchParams.get("biasLat");
+    const biasLng = searchParams.get("biasLng");
+    const bias =
+      biasLat && biasLng
+        ? { lat: Number(biasLat), lng: Number(biasLng) }
+        : undefined;
 
     if (placeId) {
       const place = await resolvePlaceDetails(placeId);
@@ -16,8 +24,11 @@ export async function GET(req: Request) {
       return NextResponse.json({ place });
     }
 
-    const places = await autocompletePlaces(q);
-    return NextResponse.json({ places });
+    const places = await autocompletePlaces(q, bias, sessionToken);
+    return NextResponse.json({
+      places,
+      engine: locationEngineStatus(),
+    });
   } catch (e) {
     const mapped = authErrorResponse(e);
     if (mapped) return NextResponse.json({ error: mapped.error }, { status: mapped.status });
@@ -26,11 +37,21 @@ export async function GET(req: Request) {
 }
 
 const resolveSchema = z.object({ placeId: z.string().min(1) });
+const reverseSchema = z.object({ lat: z.number(), lng: z.number() });
 
 export async function POST(req: Request) {
   try {
     await requireSession();
-    const body = resolveSchema.parse(await req.json());
+    const json = await req.json();
+
+    if (json && typeof json === "object" && "lat" in json && "lng" in json && !("placeId" in json)) {
+      const body = reverseSchema.parse(json);
+      const place = await reverseGeocodePlace(body);
+      if (!place) return NextResponse.json({ error: "Could not resolve location" }, { status: 404 });
+      return NextResponse.json({ place });
+    }
+
+    const body = resolveSchema.parse(json);
     const place = await resolvePlaceDetails(body.placeId);
     if (!place || (place.lat === 0 && place.lng === 0)) {
       return NextResponse.json({ error: "Could not resolve place" }, { status: 404 });

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Input, Label, PageHeader, Skeleton } from "@/components/ui";
+import { Button, Card, Input, Label, Skeleton } from "@/components/ui";
 import { PlaceField, type SelectedPlace } from "@/components/cab/PlaceField";
 import { RideMap } from "@/components/cab/RideMap";
 import { formatCurrency } from "@/lib/utils";
@@ -16,44 +16,33 @@ type Community = {
   centerLat: number;
   centerLng: number;
 };
-type Favourite = { id: string; label: string; address: string; lat: number; lng: number };
 
-function defaultPlacesFor(c: Community): { pickup: SelectedPlace; dropoff: SelectedPlace } {
-  if (c.slug === "athlone") {
-    return {
-      pickup: {
-        id: "local-athlone-stadium",
-        label: "Athlone Stadium",
-        address: "Athlone Stadium, Cape Town",
-        lat: -33.9615,
-        lng: 18.512,
-      },
-      dropoff: {
-        id: "local-goldies",
-        label: "Gatesville",
-        address: "Gatesville, Athlone",
-        lat: -33.972,
-        lng: 18.518,
-      },
-    };
-  }
-  return {
-    pickup: {
-      id: "local-az-berman",
-      label: "AZ Berman Drive",
-      address: "AZ Berman Drive, Mitchells Plain",
-      lat: -34.0482,
-      lng: 18.6178,
-    },
-    dropoff: {
-      id: "local-town-centre",
-      label: "Town Centre",
-      address: "Town Centre, Mitchells Plain",
-      lat: -34.0505,
-      lng: 18.6285,
-    },
-  };
-}
+type Favourite = {
+  id: string;
+  label: string;
+  kind?: string;
+  address: string;
+  lat: number;
+  lng: number;
+};
+
+type Recent = {
+  id: string;
+  label: string;
+  address: string;
+  lat: number;
+  lng: number;
+};
+
+type RideClassId = "HATCHBACK" | "SEDAN" | "SEVEN_SEATER" | "LUXURY";
+
+type RideClassOption = {
+  id: RideClassId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  seats: number;
+};
 
 function greeting() {
   const hour = new Date().getHours();
@@ -62,38 +51,69 @@ function greeting() {
   return "Good evening";
 }
 
+function firstName(full?: string | null) {
+  if (!full?.trim()) return null;
+  return full.trim().split(/\s+/)[0];
+}
+
+function toPlace(p: { id: string; label: string; address: string; lat: number; lng: number }): SelectedPlace {
+  return { id: p.id, label: p.label, address: p.address, lat: p.lat, lng: p.lng };
+}
+
+/**
+ * L1 — Premium book CX: greeting · Home/Work/School · Places autocomplete ·
+ * auto route / ETA / fare via Location Engine.
+ */
 export default function CustomerBookPage() {
   const router = useRouter();
   const [communities, setCommunities] = useState<Community[]>([]);
   const [community, setCommunity] = useState<Community | null>(null);
   const [upcomingLabel, setUpcomingLabel] = useState<string | null>(null);
   const [favourites, setFavourites] = useState<Favourite[]>([]);
-  const defaults = defaultPlacesFor({
-    id: "",
-    name: "Mitchells Plain",
-    slug: "mitchells-plain",
-    centerLat: -34.05,
-    centerLng: 18.62,
-  });
-  const [pickup, setPickup] = useState<SelectedPlace | null>(defaults.pickup);
-  const [dropoff, setDropoff] = useState<SelectedPlace | null>(defaults.dropoff);
+  const [recents, setRecents] = useState<Recent[]>([]);
+  const [userName, setUserName] = useState<string | null>(null);
+  const [pickup, setPickup] = useState<SelectedPlace | null>(null);
+  const [dropoff, setDropoff] = useState<SelectedPlace | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD">("CASH");
   const [promoCode, setPromoCode] = useState("");
   const [bookForOther, setBookForOther] = useState(false);
   const [passengerName, setPassengerName] = useState("");
   const [passengerIsChild, setPassengerIsChild] = useState(false);
   const [parentBookingEnabled, setParentBookingEnabled] = useState(false);
+  const [rideClasses, setRideClasses] = useState<RideClassOption[]>([]);
+  const [rideClass, setRideClass] = useState<RideClassId>("SEDAN");
   const [quote, setQuote] = useState<{
     estimatedFareCents: number;
     distanceMeters: number;
     durationSeconds: number;
     path?: { lat: number; lng: number }[];
+    rideClass?: RideClassId;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [quoting, setQuoting] = useState(false);
   const hello = useMemo(() => greeting(), []);
+  const name = firstName(userName);
+
+  const home = favourites.find((f) => f.kind === "HOME" || f.label.toLowerCase() === "home");
+  const work = favourites.find((f) => f.kind === "WORK" || f.label.toLowerCase() === "work");
+  const school = favourites.find((f) => f.kind === "SCHOOL" || f.label.toLowerCase() === "school");
+
+  const shortcuts: SelectedPlace[] = useMemo(() => {
+    const out: SelectedPlace[] = [];
+    for (const r of recents.slice(0, 5)) out.push(toPlace(r));
+    for (const f of favourites.slice(0, 4)) {
+      if (!out.some((p) => p.address === f.address)) out.push(toPlace(f));
+    }
+    return out;
+  }, [recents, favourites]);
 
   useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => setUserName(d.user?.fullName || null))
+      .catch(() => undefined);
+
     fetch("/api/v1/communities")
       .then((r) => r.json())
       .then((d) => {
@@ -105,53 +125,107 @@ export default function CustomerBookPage() {
           list[0] ||
           null;
         setCommunity(preferred);
-        if (preferred) {
-          const places = defaultPlacesFor(preferred);
-          setPickup(places.pickup);
-          setDropoff(places.dropoff);
-        }
         const next = d.upcoming?.[0];
         setUpcomingLabel(next ? `${next.name} (${next.claimLabel || next.launchStatus})` : null);
       });
+
     fetch("/api/v1/customer/favourites")
       .then((r) => r.json())
       .then((d) => setFavourites(d.favourites || []))
       .catch(() => undefined);
+
+    fetch("/api/v1/customer/recents")
+      .then((r) => r.json())
+      .then((d) => setRecents(d.recents || []))
+      .catch(() => undefined);
+
     fetch("/api/v1/flags")
       .then((r) => r.json())
       .then((d) => setParentBookingEnabled(Boolean(d.features?.PARENT_BOOKING)))
       .catch(() => undefined);
+
+    fetch("/api/v1/ride-classes")
+      .then((r) => r.json())
+      .then((d) => {
+        const list: RideClassOption[] = d.rideClasses || [];
+        setRideClasses(list);
+        if (list.length && !list.some((c) => c.id === "SEDAN")) {
+          setRideClass(list[0]!.id);
+        }
+      })
+      .catch(() => undefined);
   }, []);
+
+  const recordRecent = useCallback(async (place: SelectedPlace) => {
+    try {
+      await fetch("/api/v1/customer/recents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: place.label,
+          address: place.address,
+          lat: place.lat,
+          lng: place.lng,
+        }),
+      });
+    } catch {
+      /* non-blocking */
+    }
+  }, []);
+
+  const getQuote = useCallback(
+    async (from: SelectedPlace, to: SelectedPlace) => {
+      if (!community) return;
+      setQuoting(true);
+      setError(null);
+      try {
+        const res = await fetch("/api/v1/pricing/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            communityId: community.id,
+            pickup: { lat: from.lat, lng: from.lng, address: from.address },
+            dropoff: { lat: to.lat, lng: to.lng, address: to.address },
+            promoCode: promoCode || undefined,
+            rideClass,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Quote failed");
+        setQuote(data.quote);
+        void recordRecent(from);
+        void recordRecent(to);
+      } catch (e) {
+        setQuote(null);
+        setError(e instanceof Error ? e.message : "Failed");
+      } finally {
+        setQuoting(false);
+      }
+    },
+    [community, promoCode, rideClass, recordRecent],
+  );
+
+  // Auto route preview + fare when both ends set (or class / promo changes)
+  useEffect(() => {
+    if (!pickup || !dropoff || !community) return;
+    const t = setTimeout(() => {
+      void getQuote(pickup, dropoff);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [pickup, dropoff, community, promoCode, rideClass, getQuote]);
 
   function selectCommunity(c: Community) {
     setCommunity(c);
-    const places = defaultPlacesFor(c);
-    setPickup(places.pickup);
-    setDropoff(places.dropoff);
     setQuote(null);
   }
 
-  function applyFavourite(fav: Favourite, target: "pickup" | "dropoff") {
-    const place: SelectedPlace = {
-      id: fav.id,
-      label: fav.label,
-      address: fav.address,
-      lat: fav.lat,
-      lng: fav.lng,
-    };
-    if (target === "pickup") setPickup(place);
-    else setDropoff(place);
-    setQuote(null);
-  }
-
-  function onPickupChange(place: SelectedPlace | null) {
-    setPickup(place);
-    setQuote(null);
-  }
-
-  function onDropoffChange(place: SelectedPlace | null) {
-    setDropoff(place);
-    setQuote(null);
+  function applySaved(fav: Favourite | undefined) {
+    if (!fav) {
+      setError(`Save this place under Places first (label it Home, Work, or School).`);
+      return;
+    }
+    setDropoff(toPlace(fav));
+    setError(null);
   }
 
   async function useCurrentLocation() {
@@ -162,48 +236,46 @@ export default function CustomerBookPage() {
     setLoading(true);
     setError(null);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setPickup({
-          id: "current-location",
-          label: "Current location",
-          address: "Current location",
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
-        setQuote(null);
-        setLoading(false);
+      async (pos) => {
+        try {
+          const res = await fetch("/api/v1/places/autocomplete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+            }),
+          });
+          const data = await res.json();
+          if (data.place) {
+            setPickup(data.place);
+          } else {
+            setPickup({
+              id: "current-location",
+              label: "Current location",
+              address: "Current location",
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+            });
+          }
+        } catch {
+          setPickup({
+            id: "current-location",
+            label: "Current location",
+            address: "Current location",
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          });
+        } finally {
+          setLoading(false);
+        }
       },
       () => {
-        setError("Could not get your location");
+        setError("Could not get your location — check browser permissions");
         setLoading(false);
       },
-      { enableHighAccuracy: true, timeout: 10000 },
+      { enableHighAccuracy: true, timeout: 12000 },
     );
-  }
-
-  async function getQuote() {
-    if (!community || !pickup || !dropoff) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await fetch("/api/v1/pricing/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          communityId: community.id,
-          pickup: { lat: pickup.lat, lng: pickup.lng, address: pickup.address },
-          dropoff: { lat: dropoff.lat, lng: dropoff.lng, address: dropoff.address },
-          promoCode: promoCode || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Quote failed");
-      setQuote(data.quote);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
-    } finally {
-      setLoading(false);
-    }
   }
 
   async function requestRide() {
@@ -223,12 +295,12 @@ export default function CustomerBookPage() {
           bookedForOther: bookForOther || undefined,
           passengerName: bookForOther ? passengerName.trim() : undefined,
           passengerIsChild: bookForOther ? passengerIsChild : undefined,
+          rideClass,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed");
       if (typeof data.offers === "number" && data.offers === 0) {
-        // Still navigate — Y1A refresh will claim when a driver goes online
         sessionStorage.setItem(`mc-trip-no-offers-${data.trip.id}`, "1");
       }
       router.push(`/customer/trips/${data.trip.id}`);
@@ -247,12 +319,18 @@ export default function CustomerBookPage() {
     );
   }
 
+  const etaMin = quote ? Math.max(1, Math.round(quote.durationSeconds / 60)) : null;
+  const bias = { lat: community.centerLat, lng: community.centerLng };
+
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-sm text-text-secondary">{hello}</p>
-        <h2 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Where are you headed today?
+        <p className="text-sm text-text-secondary">
+          {hello}
+          {name ? `, ${name}` : ""}
+        </p>
+        <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Where are we taking you today?
         </h2>
         {communities.length > 1 ? (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -282,39 +360,96 @@ export default function CustomerBookPage() {
         ) : null}
       </div>
 
-      <RideMap pickup={pickup} dropoff={dropoff} path={quote?.path} height={240} />
+      <RideMap
+        pickup={pickup}
+        dropoff={dropoff}
+        path={quote?.path}
+        height={260}
+        className="rounded-[24px]"
+      />
 
-      <Card elevated className="space-y-4 p-6">
-        <div className="flex items-center justify-between gap-2">
-          <PlaceField label="Pickup" value={pickup} onChange={onPickupChange} placeholder="Search Mitchells Plain…" />
+      <Card elevated className="space-y-4 p-5 sm:p-6">
+        {/* Quick destinations */}
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { key: "home", emoji: "Home", fav: home, missing: !home },
+            { key: "work", emoji: "Work", fav: work, missing: !work },
+            { key: "school", emoji: "School", fav: school, missing: !school },
+          ].map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={() => applySaved(chip.fav)}
+              className={`rounded-2xl px-2 py-3 text-center text-sm font-semibold transition ${
+                chip.missing
+                  ? "border border-dashed border-border bg-silver/40 text-text-muted"
+                  : "bg-silver text-ink hover:bg-mustard/40"
+              }`}
+            >
+              {chip.emoji}
+            </button>
+          ))}
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={useCurrentLocation} disabled={loading}>
-          Use current location
-        </Button>
+        <p className="text-center text-[11px] text-text-muted">
+          Set Home, Work & School in{" "}
+          <a href="/customer/favourites" className="mc-link">
+            Places
+          </a>
+        </p>
 
-        <PlaceField label="Destination" value={dropoff} onChange={onDropoffChange} placeholder="Where to?" />
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <Label>Pickup</Label>
+            <button
+              type="button"
+              className="text-xs font-semibold text-map-blue"
+              onClick={useCurrentLocation}
+              disabled={loading}
+            >
+              Current location
+            </button>
+          </div>
+          <PlaceField
+            value={pickup}
+            onChange={setPickup}
+            placeholder="Pickup address…"
+            bias={bias}
+            shortcuts={shortcuts}
+          />
+        </div>
 
-        {favourites.length ? (
+        <div>
+          <Label>Destination</Label>
+          <div className="mt-1">
+            <PlaceField
+              value={dropoff}
+              onChange={setDropoff}
+              placeholder="Search destination…"
+              bias={bias}
+              shortcuts={shortcuts}
+              autoFocus
+            />
+          </div>
+        </div>
+
+        {rideClasses.length > 0 ? (
           <div>
-            <p className="text-xs font-medium text-text-muted">Saved places</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {favourites.slice(0, 6).map((fav) => (
-                <div key={fav.id} className="flex gap-1">
-                  <button
-                    type="button"
-                    className="rounded-full bg-silver px-3 py-1.5 text-xs font-medium text-ink"
-                    onClick={() => applyFavourite(fav, "pickup")}
-                  >
-                    Pickup: {fav.label}
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-text-secondary"
-                    onClick={() => applyFavourite(fav, "dropoff")}
-                  >
-                    To: {fav.label}
-                  </button>
-                </div>
+            <Label>Vehicle</Label>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {rideClasses.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setRideClass(c.id)}
+                  className={`rounded-[16px] border px-3 py-3 text-left transition ${
+                    rideClass === c.id
+                      ? "border-mustard bg-mustard/30 text-ink"
+                      : "border-border text-text-secondary hover:bg-silver"
+                  }`}
+                >
+                  <span className="block text-sm font-semibold text-ink">{c.label}</span>
+                  <span className="mt-0.5 block text-xs text-text-muted">{c.description}</span>
+                </button>
               ))}
             </div>
           </div>
@@ -325,10 +460,7 @@ export default function CustomerBookPage() {
           <Input
             className="mt-1"
             value={promoCode}
-            onChange={(e) => {
-              setPromoCode(e.target.value);
-              setQuote(null);
-            }}
+            onChange={(e) => setPromoCode(e.target.value)}
             placeholder="PLAIN10"
           />
         </div>
@@ -379,12 +511,13 @@ export default function CustomerBookPage() {
                   />
                   Passenger is a child
                 </label>
-                <p className="text-xs text-text-muted">
-                  Trusted contacts get driver details and live track updates when the ride is assigned.
-                </p>
               </>
             ) : null}
           </div>
+        ) : null}
+
+        {quoting ? (
+          <p className="text-sm text-text-muted">Getting route & fare…</p>
         ) : null}
 
         {quote ? (
@@ -392,28 +525,23 @@ export default function CustomerBookPage() {
             <p className="font-display text-2xl font-bold tabular text-ink">
               {formatCurrency(quote.estimatedFareCents)}
             </p>
-            <p className="text-sm text-text-secondary">
-              {(quote.distanceMeters / 1000).toFixed(1)} km · about {Math.round(quote.durationSeconds / 60)} min
+            <p className="mt-1 text-sm text-text-secondary">
+              {(quote.distanceMeters / 1000).toFixed(1)} km · ~{etaMin} min ETA
             </p>
+            <p className="mt-1 text-xs text-text-muted">Route preview on the map · fare before you confirm</p>
           </div>
         ) : null}
 
         {error ? <p className="text-sm text-danger">{error}</p> : null}
 
-        <div className="flex flex-col gap-2">
-          <Button size="lg" className="w-full" onClick={getQuote} disabled={loading || !pickup || !dropoff}>
-            See fare
-          </Button>
-          <Button
-            size="lg"
-            className="w-full"
-            variant="secondary"
-            onClick={requestRide}
-            disabled={loading || !quote}
-          >
-            Confirm ride
-          </Button>
-        </div>
+        <Button
+          size="lg"
+          className="w-full"
+          onClick={requestRide}
+          disabled={loading || !quote || quoting}
+        >
+          {loading ? "Requesting…" : "Confirm ride"}
+        </Button>
       </Card>
     </div>
   );

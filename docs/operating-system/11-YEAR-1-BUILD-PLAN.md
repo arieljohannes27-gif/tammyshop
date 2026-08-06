@@ -205,6 +205,7 @@ Only after Phase 1 is stable enough to demo without apology.
 | **B6** | Home cinema | Phone-dominant hero · real ride mock · scroll chapters · inspire copy | **Complete 2026-08-03** — [B6-HOME-CINEMA.md](./B6-HOME-CINEMA.md) |
 | **B7** | Rider live trip chrome | Map-first `/customer/trips/[id]` matching B6 phone mock | **Complete 2026-08-03** — [B7-RIDER-LIVE-CHROME.md](./B7-RIDER-LIVE-CHROME.md) |
 | **B8** | Company & story surface | VUUSH-class footer · Leadership · Impact · Safety/kids · Parcel story | **Complete 2026-08-03** — [B8-COMPANY-STORY-SURFACE.md](./B8-COMPANY-STORY-SURFACE.md) |
+| **L1** | Location Engine | Google Places primary · recent/saved · GPS · auto route/ETA/fare · multi-key | **Complete 2026-08-04** — [L1-LOCATION-ENGINE.md](./L1-LOCATION-ENGINE.md) |
 | **Y1A** | Mitchells Plain ride demo day | Dispatch refresh · cash escape · admin settle · demo UX | **Complete 2026-08-03** — [Y1A-RIDE-DEMO-DAY.md](./Y1A-RIDE-DEMO-DAY.md) |
 
 ---

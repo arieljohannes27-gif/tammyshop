@@ -14,6 +14,7 @@ type TrustedContact = {
 
 export default function FavouritesPage() {
   const [favourites, setFavourites] = useState<any[]>([]);
+  const [kind, setKind] = useState<"HOME" | "WORK" | "SCHOOL" | "CUSTOM">("HOME");
   const [label, setLabel] = useState("Home");
   const [place, setPlace] = useState<SelectedPlace | null>(null);
   const [contacts, setContacts] = useState<TrustedContact[]>([
@@ -70,14 +71,15 @@ export default function FavouritesPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        label,
+        label: kind === "CUSTOM" ? label : kind === "HOME" ? "Home" : kind === "WORK" ? "Work" : "School",
+        kind,
         address: place.address,
         lat: place.lat,
         lng: place.lng,
       }),
     });
     setPlace(null);
-    setSaved("Favourite saved");
+    setSaved("Place saved");
     load();
   }
 
@@ -120,20 +122,46 @@ export default function FavouritesPage() {
       />
 
       <Card elevated className="space-y-3 p-6">
-        <h3 className="font-display font-semibold text-ink">Favourite place</h3>
-        <div>
-          <Label>Name</Label>
-          <Input className="mt-1" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Home" />
+        <h3 className="font-display font-semibold text-ink">Save a place</h3>
+        <div className="grid grid-cols-4 gap-2">
+          {(["HOME", "WORK", "SCHOOL", "CUSTOM"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => {
+                setKind(k);
+                if (k === "HOME") setLabel("Home");
+                if (k === "WORK") setLabel("Work");
+                if (k === "SCHOOL") setLabel("School");
+              }}
+              className={`rounded-xl px-2 py-2 text-xs font-semibold ${
+                kind === k ? "bg-mustard text-ink" : "bg-silver text-text-secondary"
+              }`}
+            >
+              {k === "HOME" ? "Home" : k === "WORK" ? "Work" : k === "SCHOOL" ? "School" : "Custom"}
+            </button>
+          ))}
         </div>
-        <PlaceField label="Address" value={place} onChange={setPlace} placeholder="Search Mitchells Plain…" />
+        {kind === "CUSTOM" ? (
+          <div>
+            <Label>Name</Label>
+            <Input className="mt-1" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Mom’s house" />
+          </div>
+        ) : null}
+        <PlaceField label="Address" value={place} onChange={setPlace} placeholder="Search destination…" />
         <Button onClick={add} disabled={!place}>
-          Save favourite
+          Save {kind === "HOME" ? "Home" : kind === "WORK" ? "Work" : kind === "SCHOOL" ? "School" : "place"}
         </Button>
       </Card>
 
       {favourites.map((f) => (
         <Card key={f.id} className="p-4">
-          <p className="font-medium text-ink">{f.label}</p>
+          <p className="font-medium text-ink">
+            {f.label}
+            {f.kind && f.kind !== "CUSTOM" ? (
+              <span className="ml-2 text-xs font-semibold text-text-muted">{f.kind}</span>
+            ) : null}
+          </p>
           <p className="text-sm text-text-secondary">{f.address}</p>
         </Card>
       ))}

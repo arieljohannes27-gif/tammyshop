@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCardPaymentProvider } from "@mitchellscab/payments";
 import { getFeatureFlagSnapshot } from "@mitchellscab/config";
+import { locationEngineStatus } from "@mitchellscab/maps";
 
 export async function GET() {
   const payments = getCardPaymentProvider().getConfigStatus();
@@ -20,6 +21,7 @@ export async function GET() {
       appUrl: payments.appUrl,
       checklist: payments.checklist,
     },
+    location: locationEngineStatus(),
     features: getFeatureFlagSnapshot(),
   });
 }

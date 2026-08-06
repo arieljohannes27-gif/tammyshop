@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { mapColors, tokens } from "@mitchellscab/design-tokens";
 
 type Point = { lat: number; lng: number };
@@ -11,9 +12,7 @@ type RideMapProps = {
   path?: Point[];
   className?: string;
   height?: number | string;
-  /** Fill parent instead of fixed height (B7). */
   fill?: boolean;
-  /** Hide outer radius when nested in a full-bleed stage. */
   bare?: boolean;
 };
 
@@ -34,7 +33,7 @@ function project(points: Point[], target: Point, width: number, height: number, 
 }
 
 /**
- * B7 — denser street-style ride map (Maps-like, no third-party branding).
+ * B7/L1 — street-style ride map with smooth driver marker interpolation.
  */
 export function RideMap({
   pickup,
@@ -48,11 +47,52 @@ export function RideMap({
 }: RideMapProps) {
   const width = 560;
   const svgH = typeof height === "number" ? height : 520;
+  const [smoothDriver, setSmoothDriver] = useState<Point | null>(driver ?? null);
+  const animRef = useRef<number | null>(null);
+  const fromRef = useRef<Point | null>(null);
+
+  useEffect(() => {
+    if (!driver) {
+      setSmoothDriver(null);
+      return;
+    }
+    if (!smoothDriver) {
+      setSmoothDriver(driver);
+      fromRef.current = driver;
+      return;
+    }
+    const from = fromRef.current || smoothDriver;
+    const to = driver;
+    const start = performance.now();
+    const duration = 900;
+
+    if (animRef.current) cancelAnimationFrame(animRef.current);
+
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      setSmoothDriver({
+        lat: from.lat + (to.lat - from.lat) * ease,
+        lng: from.lng + (to.lng - from.lng) * ease,
+      });
+      if (t < 1) {
+        animRef.current = requestAnimationFrame(tick);
+      } else {
+        fromRef.current = to;
+      }
+    };
+    animRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (animRef.current) cancelAnimationFrame(animRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- animate only when driver target changes
+  }, [driver?.lat, driver?.lng]);
+
   const bounds: Point[] = [];
   if (path.length) bounds.push(...path);
   if (pickup) bounds.push(pickup);
   if (dropoff) bounds.push(dropoff);
-  if (driver) bounds.push(driver);
+  if (smoothDriver) bounds.push(smoothDriver);
   if (!bounds.length) bounds.push({ lat: -34.05, lng: 18.62 }, { lat: -34.045, lng: 18.63 });
 
   const toXY = (p: Point) => project(bounds, p, width, svgH);
@@ -61,7 +101,7 @@ export function RideMap({
   const d = routeXY.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
   const pickupXY = pickup ? toXY(pickup) : null;
   const dropoffXY = dropoff ? toXY(dropoff) : null;
-  const driverXY = driver ? toXY(driver) : null;
+  const driverXY = smoothDriver ? toXY(smoothDriver) : null;
 
   return (
     <div
@@ -71,43 +111,15 @@ export function RideMap({
         background: mapColors.canvas,
       }}
     >
-      <svg viewBox={`0 0 ${width} ${svgH}`} className="h-full w-full" aria-label="Ride map" preserveAspectRatio="xMidYMid slice">
+      <svg
+        viewBox={`0 0 ${width} ${svgH}`}
+        className="h-full w-full"
+        aria-label="Ride map"
+        preserveAspectRatio="xMidYMid slice"
+      >
         <rect width={width} height={svgH} fill="#e8eef4" />
-
-        {/* Parks */}
         <rect x="24" y="40" width="90" height="70" rx="6" fill="#c8e6c9" opacity="0.9" />
         <rect x="400" y="180" width="100" height="60" rx="6" fill="#c8e6c9" opacity="0.85" />
-        <ellipse cx="90" cy={svgH - 90} rx="55" ry="40" fill="#b7dfb8" opacity="0.8" />
-
-        {/* Building blocks */}
-        {[
-          [120, 50, 70, 55],
-          [210, 35, 60, 70],
-          [40, 140, 80, 50],
-          [140, 150, 75, 45],
-          [250, 130, 95, 60],
-          [50, 240, 100, 55],
-          [180, 250, 80, 50],
-          [300, 230, 70, 55],
-          [400, 280, 90, 70],
-          [60, 340, 85, 50],
-          [180, 360, 110, 45],
-          [320, 350, 80, 60],
-        ].map(([x, y, w, h], i) => (
-          <rect
-            key={i}
-            x={x}
-            y={y}
-            width={w}
-            height={h}
-            rx="3"
-            fill={i % 2 ? "#cfd8e4" : "#d4dde8"}
-            stroke="#c5d0de"
-            strokeWidth="0.6"
-          />
-        ))}
-
-        {/* Road grid */}
         <g stroke="#ffffff" strokeWidth="8" strokeLinecap="round" fill="none">
           {[110, 200, 290, 380, 470].map((y) => (
             <path key={`h${y}`} d={`M0 ${y} H${width}`} />
@@ -116,7 +128,6 @@ export function RideMap({
             <path key={`v${x}`} d={`M${x} 0 V${svgH}`} />
           ))}
         </g>
-        {/* Arterials */}
         <path d={`M0 290 H${width}`} fill="none" stroke="#f5d76e" strokeWidth="10" />
         <path d={`M300 0 V${svgH}`} fill="none" stroke="#f5d76e" strokeWidth="9" />
 
@@ -137,13 +148,21 @@ export function RideMap({
         {pickupXY ? (
           <g>
             <circle cx={pickupXY.x} cy={pickupXY.y} r="16" fill={mapColors.live} opacity="0.2" />
-            <circle cx={pickupXY.x} cy={pickupXY.y} r="8" fill={mapColors.live} stroke={tokens.paper} strokeWidth="2.5" />
+            <circle
+              cx={pickupXY.x}
+              cy={pickupXY.y}
+              r="8"
+              fill={mapColors.live}
+              stroke={tokens.paper}
+              strokeWidth="2.5"
+            />
           </g>
         ) : null}
 
         {driverXY ? (
           <g>
-            <circle cx={driverXY.x} cy={driverXY.y} r="15" fill="#111111" stroke={tokens.paper} strokeWidth="2" />
+            <circle cx={driverXY.x} cy={driverXY.y} r="18" fill={mapColors.live} opacity="0.18" />
+            <circle cx={driverXY.x} cy={driverXY.y} r="14" fill="#111111" stroke={tokens.paper} strokeWidth="2" />
             <circle cx={driverXY.x} cy={driverXY.y} r="4" fill={mapColors.route} />
           </g>
         ) : null}

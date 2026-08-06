@@ -1,5 +1,11 @@
-import type { LatLng, MapsPort, PlaceSuggestion, RouteResult } from "../types";
-import { haversineMeters } from "../types";
+import type {
+  AutocompleteOptions,
+  LatLng,
+  LocationPort,
+  PlaceSuggestion,
+  RouteResult,
+} from "../types";
+import { etaMinutesFromSeconds, haversineMeters } from "../types";
 
 const LOCAL_PLACES: PlaceSuggestion[] = [
   {
@@ -82,10 +88,31 @@ const LOCAL_PLACES: PlaceSuggestion[] = [
     lng: 18.6488,
     source: "local",
   },
+  {
+    id: "local-athlone-stadium",
+    label: "Athlone Stadium",
+    address: "Athlone Stadium, Cape Town",
+    lat: -33.9615,
+    lng: 18.512,
+    source: "local",
+  },
+  {
+    id: "local-goldies",
+    label: "Gatesville",
+    address: "Gatesville, Athlone",
+    lat: -33.972,
+    lng: 18.518,
+    source: "local",
+  },
 ];
 
-function apiKey() {
-  return process.env.GOOGLE_MAPS_SERVER_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+/** Server-only key resolution — never use NEXT_PUBLIC for Places/Directions. */
+export function resolveServerMapsKey(): string | undefined {
+  const key =
+    process.env.GOOGLE_MAPS_SERVER_KEY?.trim() ||
+    process.env.GOOGLE_MAPS_API_KEY?.trim() ||
+    "";
+  return key || undefined;
 }
 
 function interpolatePath(origin: LatLng, destination: LatLng, steps = 24): LatLng[] {
@@ -141,6 +168,7 @@ function estimateRoute(origin: LatLng, destination: LatLng): RouteResult {
   return {
     distanceMeters,
     durationSeconds,
+    etaMinutes: etaMinutesFromSeconds(durationSeconds),
     source: "estimate",
     path: interpolatePath(origin, destination),
   };
@@ -154,26 +182,40 @@ function searchLocal(query: string, limit = 6): PlaceSuggestion[] {
   ).slice(0, limit);
 }
 
-export function createGoogleMapsAdapter(): MapsPort {
+/**
+ * Google Maps Platform provider — V1 primary Location Provider (L1).
+ * Only invoked from Location Engine / server routes.
+ */
+export function createGoogleMapsAdapter(): LocationPort {
   return {
     id: "google",
+    provider: "google_maps_platform",
 
-    async autocomplete(query: string): Promise<PlaceSuggestion[]> {
-      const local = searchLocal(query);
-      const key = apiKey();
-      if (!key || query.trim().length < 3) return local;
+    async autocomplete(query: string, options?: AutocompleteOptions): Promise<PlaceSuggestion[]> {
+      const limit = options?.limit ?? 8;
+      const local = searchLocal(query, limit);
+      const key = resolveServerMapsKey();
+      const trimmed = query.trim();
+      if (!key || trimmed.length < 2) return local;
 
       try {
+        const bias = options?.bias || { lat: -34.05, lng: 18.62 };
         const url = new URL("https://maps.googleapis.com/maps/api/place/autocomplete/json");
-        url.searchParams.set("input", query);
+        url.searchParams.set("input", trimmed);
         url.searchParams.set("components", "country:za");
-        url.searchParams.set("location", "-34.05,18.62");
-        url.searchParams.set("radius", "12000");
+        url.searchParams.set("location", `${bias.lat},${bias.lng}`);
+        url.searchParams.set("radius", String(options?.radiusMeters ?? 25000));
         url.searchParams.set("key", key);
+        if (options?.sessionToken) url.searchParams.set("sessiontoken", options.sessionToken);
 
-        const res = await fetch(url.toString(), { next: { revalidate: 0 } });
+        const res = await fetch(url.toString(), { cache: "no-store" });
         const data = await res.json();
-        const predictions = (data.predictions || []).slice(0, 5) as Array<{
+        if (data.status && data.status !== "OK" && data.status !== "ZERO_RESULTS") {
+          console.warn("[location-engine] autocomplete", data.status, data.error_message);
+          return local;
+        }
+
+        const predictions = (data.predictions || []).slice(0, 6) as Array<{
           place_id: string;
           description: string;
           structured_formatting?: { main_text?: string };
@@ -188,8 +230,15 @@ export function createGoogleMapsAdapter(): MapsPort {
           source: "provider",
         }));
 
-        return [...local.slice(0, 2), ...remote].slice(0, 8);
-      } catch {
+        // Prefer Google hits; keep 1–2 local landmarks that still match
+        const merged = [...remote];
+        for (const p of local) {
+          if (merged.length >= limit) break;
+          if (!merged.some((m) => m.address === p.address)) merged.push(p);
+        }
+        return merged.slice(0, limit);
+      } catch (e) {
+        console.warn("[location-engine] autocomplete failed", e);
         return local;
       }
     },
@@ -198,7 +247,7 @@ export function createGoogleMapsAdapter(): MapsPort {
       const local = LOCAL_PLACES.find((p) => p.id === placeId);
       if (local) return local;
 
-      const key = apiKey();
+      const key = resolveServerMapsKey();
       if (!key || !placeId.startsWith("Ch")) return null;
 
       const url = new URL("https://maps.googleapis.com/maps/api/place/details/json");
@@ -206,7 +255,7 @@ export function createGoogleMapsAdapter(): MapsPort {
       url.searchParams.set("fields", "geometry,formatted_address,name");
       url.searchParams.set("key", key);
 
-      const res = await fetch(url.toString(), { next: { revalidate: 0 } });
+      const res = await fetch(url.toString(), { cache: "no-store" });
       const data = await res.json();
       const result = data.result;
       if (!result?.geometry?.location) return null;
@@ -221,8 +270,58 @@ export function createGoogleMapsAdapter(): MapsPort {
       };
     },
 
+    async reverseGeocode(point: LatLng): Promise<PlaceSuggestion | null> {
+      const key = resolveServerMapsKey();
+      if (!key) {
+        return {
+          id: `geo-${point.lat.toFixed(5)}-${point.lng.toFixed(5)}`,
+          label: "Current location",
+          address: "Current location",
+          lat: point.lat,
+          lng: point.lng,
+          source: "local",
+        };
+      }
+
+      try {
+        const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+        url.searchParams.set("latlng", `${point.lat},${point.lng}`);
+        url.searchParams.set("key", key);
+        const res = await fetch(url.toString(), { cache: "no-store" });
+        const data = await res.json();
+        const result = data.results?.[0];
+        if (!result) {
+          return {
+            id: `geo-${point.lat.toFixed(5)}`,
+            label: "Current location",
+            address: "Current location",
+            lat: point.lat,
+            lng: point.lng,
+            source: "local",
+          };
+        }
+        return {
+          id: result.place_id || `geo-${point.lat.toFixed(5)}`,
+          label: result.address_components?.[0]?.long_name || "Current location",
+          address: result.formatted_address || "Current location",
+          lat: point.lat,
+          lng: point.lng,
+          source: "provider",
+        };
+      } catch {
+        return {
+          id: `geo-${point.lat.toFixed(5)}`,
+          label: "Current location",
+          address: "Current location",
+          lat: point.lat,
+          lng: point.lng,
+          source: "local",
+        };
+      }
+    },
+
     async route(origin: LatLng, destination: LatLng): Promise<RouteResult> {
-      const key = apiKey();
+      const key = resolveServerMapsKey();
       if (!key) return estimateRoute(origin, destination);
 
       const url = new URL("https://maps.googleapis.com/maps/api/directions/json");
@@ -231,16 +330,18 @@ export function createGoogleMapsAdapter(): MapsPort {
       url.searchParams.set("mode", "driving");
       url.searchParams.set("key", key);
 
-      const res = await fetch(url.toString(), { next: { revalidate: 0 } });
+      const res = await fetch(url.toString(), { cache: "no-store" });
       const data = await res.json();
       const route = data?.routes?.[0];
       const leg = route?.legs?.[0];
       if (!leg) return estimateRoute(origin, destination);
 
       const encoded = route.overview_polyline?.points as string | undefined;
+      const durationSeconds = Number(leg.duration.value);
       return {
         distanceMeters: Number(leg.distance.value),
-        durationSeconds: Number(leg.duration.value),
+        durationSeconds,
+        etaMinutes: etaMinutesFromSeconds(durationSeconds),
         source: "provider",
         path: encoded ? decodePolyline(encoded) : interpolatePath(origin, destination),
       };

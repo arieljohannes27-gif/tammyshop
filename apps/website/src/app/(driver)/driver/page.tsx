@@ -36,17 +36,25 @@ export default function DriverHomePage() {
   const [activeTrip, setActiveTrip] = useState<any>(null);
   const [hasVehicle, setHasVehicle] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [, setTick] = useState(0);
   const knownOfferIds = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/v1/driver/offers");
-    const data = await res.json();
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/v1/driver/offers");
+      const data = await res.json();
+      if (!res.ok) {
+        setLoadError(data.error || "Could not load your drive home");
+        return;
+      }
+      setLoadError(null);
       setDriver(data.driver);
       setOffers(data.offers || []);
       setActiveTrip(data.activeTrip || null);
       setHasVehicle(data.hasVehicle !== false);
+    } catch {
+      setLoadError("Could not reach the server. Check your connection.");
     }
   }, []);
 
@@ -155,6 +163,24 @@ export default function DriverHomePage() {
     load();
   }
 
+  if (loadError && !driver) {
+    return (
+      <Card className="space-y-3 p-6">
+        <p className="font-display text-lg font-semibold text-ink">Drive home unavailable</p>
+        <p className="text-sm text-danger">{loadError}</p>
+        <p className="text-sm text-text-secondary">
+          Log in with a driver account (demo: driver@mitchellscab.co.za), then refresh.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void load()}>Try again</Button>
+          <Link href="/login">
+            <Button variant="secondary">Log in</Button>
+          </Link>
+        </div>
+      </Card>
+    );
+  }
+
   if (!driver) {
     return (
       <div className="space-y-4">
@@ -168,6 +194,40 @@ export default function DriverHomePage() {
 
   return (
     <div className="space-y-5">
+      <Link
+        href="/driver/settings"
+        className="block rounded-[22px] border border-border/60 bg-paper p-4 shadow-sm transition hover:border-mustard/50"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink">
+            {driver.user?.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={driver.user.avatarUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="font-display text-sm font-bold text-mustard">
+                {(driver.user?.fullName || "D")
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p: string) => p[0])
+                  .join("")
+                  .toUpperCase()}
+              </span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display font-semibold text-ink">
+              {driver.user?.fullName || "Your profile"}
+            </p>
+            <p className="text-xs text-text-secondary">
+              {label.title}
+              {typeof driver.ratingAvg === "number" ? ` · ★ ${Number(driver.ratingAvg).toFixed(1)}` : ""}
+              {" · "}
+              Edit photo, bio & vehicle →
+            </p>
+          </div>
+        </div>
+      </Link>
+
       {activeTrip ? (
         <Card
           elevated
@@ -303,14 +363,26 @@ export default function DriverHomePage() {
           );
         })}
         {!offers.length ? (
-          <Card className="p-6 text-center">
+          <Card className="space-y-2 p-6 text-center">
+            <p className="font-display text-base font-semibold text-ink">
+              {activeTrip
+                ? "On a trip"
+                : driver.isOnline
+                  ? "Waiting for a rider"
+                  : "You’re offline"}
+            </p>
             <p className="text-sm text-text-secondary">
               {activeTrip
                 ? "Finish your active trip before new requests."
                 : driver.isOnline
-                  ? "No requests right now. Stay nearby — they’ll appear here."
-                  : "Go online to receive requests."}
+                  ? "No one has booked near you yet. When a rider confirms a trip that matches your car, it pops up here with Accept / Decline."
+                  : "Tap Go online above — then requests from nearby riders show in this list."}
             </p>
+            {driver.isOnline && !activeTrip ? (
+              <p className="text-xs text-text-muted">
+                Tip: open the rider app on another phone/tab, book a ride in Mitchells Plain, and watch this screen.
+              </p>
+            ) : null}
           </Card>
         ) : null}
       </div>

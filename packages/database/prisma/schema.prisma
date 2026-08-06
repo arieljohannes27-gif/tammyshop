@@ -69,7 +69,7 @@ enum ServiceType {
   COMMERCE
 }
 
-/** Vehicle categories — matrixed with ServiceType. */
+/** Vehicle categories — matrixed with ServiceType (CAR vs SCOOTER…). */
 enum VehicleCategory {
   CAR
   SCOOTER
@@ -78,6 +78,14 @@ enum VehicleCategory {
   VAN
   TAXI
   TRUCK
+}
+
+/** R1 — rider/driver product options for Ride (cars). */
+enum RideClass {
+  HATCHBACK
+  SEDAN
+  SEVEN_SEATER
+  LUXURY
 }
 
 /** Shared Journey phases (all services). Service-specific state remains TripStatus for Ride. */
@@ -321,6 +329,7 @@ model CustomerProfile {
 
   user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   favouriteLocations  FavouriteLocation[]
+  recentLocations     RecentLocation[]
   trustedContacts     TrustedContact[]
   tripRequests        TripRequest[]
   trips               Trip[]               @relation("CustomerTrips")
@@ -345,19 +354,47 @@ model TrustedContact {
   @@map("trusted_contacts")
 }
 
+enum SavedPlaceKind {
+  HOME
+  WORK
+  SCHOOL
+  CUSTOM
+}
+
 model FavouriteLocation {
+  id         String         @id @default(uuid())
+  customerId String         @map("customer_id")
+  label      String
+  kind       SavedPlaceKind @default(CUSTOM)
+  address    String
+  lat        Float
+  lng        Float
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  customer CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([customerId, kind])
+  @@map("favourite_locations")
+}
+
+/** L1 — recently used pickup/dropoff addresses. */
+model RecentLocation {
   id         String   @id @default(uuid())
   customerId String   @map("customer_id")
   label      String
   address    String
   lat        Float
   lng        Float
+  useCount   Int      @default(1) @map("use_count")
+  lastUsedAt DateTime @default(now()) @map("last_used_at")
   createdAt  DateTime @default(now()) @map("created_at")
 
   customer CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
-  @@index([customerId])
-  @@map("favourite_locations")
+  @@index([customerId, lastUsedAt])
+  @@map("recent_locations")
 }
 
 model DriverProfile {
@@ -366,6 +403,8 @@ model DriverProfile {
   communityId     String       @map("community_id")
   status          DriverStatus @default(PENDING)
   rejectionReason String?      @map("rejection_reason")
+  /** Short self-description riders may see later · D1 */
+  bio             String?      @db.VarChar(280)
   isOnline        Boolean      @default(false) @map("is_online")
   ratingAvg       Float        @default(5) @map("rating_avg")
   ratingCount     Int          @default(0) @map("rating_count")
@@ -394,6 +433,7 @@ model Vehicle {
   id           String          @id @default(uuid())
   driverId     String          @map("driver_id")
   category     VehicleCategory @default(CAR)
+  rideClass    RideClass       @default(SEDAN) @map("ride_class")
   make         String
   model        String
   colour       String
@@ -408,6 +448,7 @@ model Vehicle {
 
   @@index([driverId])
   @@index([category, isActive])
+  @@index([rideClass, isActive])
   @@map("vehicles")
 }
 
@@ -436,6 +477,7 @@ model TripRequest {
   customerId           String          @map("customer_id")
   serviceType          ServiceType     @default(RIDE) @map("service_type")
   vehicleCategory      VehicleCategory @default(CAR) @map("vehicle_category")
+  rideClass            RideClass       @default(SEDAN) @map("ride_class")
   phase                JourneyPhase    @default(MATCHING)
   status               TripStatus      @default(REQUESTED)
   paymentMethod        PaymentMethod   @map("payment_method")
@@ -490,6 +532,7 @@ model Trip {
   vehicleId          String?         @map("vehicle_id")
   serviceType        ServiceType     @default(RIDE) @map("service_type")
   vehicleCategory    VehicleCategory @default(CAR) @map("vehicle_category")
+  rideClass          RideClass       @default(SEDAN) @map("ride_class")
   phase              JourneyPhase    @default(MATCHING)
   status             TripStatus      @default(SEARCHING)
   paymentMethod      PaymentMethod   @map("payment_method")

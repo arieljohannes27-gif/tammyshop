@@ -80,6 +80,10 @@ export async function POST(req: Request) {
       const model = String(form.get("model") || "").trim();
       const colour = String(form.get("colour") || "").trim();
       const plateNumber = String(form.get("plateNumber") || "").trim();
+      const rideClassRaw = String(form.get("rideClass") || "SEDAN").trim().toUpperCase();
+      const rideClass = ["HATCHBACK", "SEDAN", "SEVEN_SEATER", "LUXURY"].includes(rideClassRaw)
+        ? (rideClassRaw as "HATCHBACK" | "SEDAN" | "SEVEN_SEATER" | "LUXURY")
+        : "SEDAN";
 
       const doc = await prisma.driverDocument.create({
         data: {
@@ -93,7 +97,7 @@ export async function POST(req: Request) {
 
       if ((type === "VEHICLE_REG" || type === "VEHICLE_PHOTO") && make && model && colour && plateNumber) {
         await prisma.vehicle.create({
-          data: { driverId: driver.id, make, model, colour, plateNumber },
+          data: { driverId: driver.id, make, model, colour, plateNumber, rideClass, category: "CAR" },
         });
       }
 
@@ -120,6 +124,7 @@ export async function POST(req: Request) {
             colour: z.string(),
             plateNumber: z.string(),
             year: z.number().optional(),
+            rideClass: z.enum(["HATCHBACK", "SEDAN", "SEVEN_SEATER", "LUXURY"]).optional(),
           })
           .optional(),
       })
@@ -137,7 +142,16 @@ export async function POST(req: Request) {
 
     if (body.vehicle) {
       await prisma.vehicle.create({
-        data: { driverId: driver.id, ...body.vehicle },
+        data: {
+          driverId: driver.id,
+          make: body.vehicle.make,
+          model: body.vehicle.model,
+          colour: body.vehicle.colour,
+          plateNumber: body.vehicle.plateNumber,
+          year: body.vehicle.year,
+          rideClass: body.vehicle.rideClass ?? "SEDAN",
+          category: "CAR",
+        },
       });
     }
 

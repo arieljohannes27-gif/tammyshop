@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { PaymentMethod, ServiceType, TripStatus, VehicleCategory } from "@prisma/client";
+import type { PaymentMethod, RideClass, ServiceType, TripStatus, VehicleCategory } from "@prisma/client";
 import { haversineMeters } from "@/lib/maps";
 import { settleTripPayment } from "@/modules/payment/service";
 import { notifySafeJourneyEvent } from "@/modules/safejourney/service";
@@ -10,6 +10,7 @@ import {
   phaseForStatus,
   toStoragePaymentMethod,
 } from "@mitchellscab/journey";
+import { assertRideClassAllowed } from "@/lib/ride-classes";
 
 async function appendEvent(tripId: string, status: TripStatus, actorId?: string, note?: string) {
   await prisma.tripEvent.create({
@@ -30,12 +31,15 @@ export async function createTripRequest(params: {
   promoCode?: string;
   serviceType?: ServiceType;
   vehicleCategory?: VehicleCategory;
+  rideClass?: RideClass;
   bookedForOther?: boolean;
   passengerName?: string | null;
   passengerIsChild?: boolean;
 }) {
   const serviceType = params.serviceType ?? "RIDE";
   const vehicleCategory = params.vehicleCategory ?? "CAR";
+  const rideClass = params.rideClass ?? "SEDAN";
+  assertRideClassAllowed(rideClass);
   await assertServiceLive(params.communityId, serviceType);
   await assertVehiclePolicy({
     communityId: params.communityId,
@@ -55,6 +59,7 @@ export async function createTripRequest(params: {
       customerId: params.customerProfileId,
       serviceType,
       vehicleCategory,
+      rideClass,
       phase,
       status: "SEARCHING",
       paymentMethod,
@@ -80,6 +85,7 @@ export async function createTripRequest(params: {
       customerId: params.customerProfileId,
       serviceType,
       vehicleCategory,
+      rideClass,
       phase,
       status: "SEARCHING",
       paymentMethod,
@@ -142,7 +148,7 @@ export async function createOffersForSearchingTrip(tripId: string): Promise<numb
       lastLat: { not: null },
       lastLng: { not: null },
       ...(declinedIds.length ? { id: { notIn: declinedIds } } : {}),
-      vehicles: { some: { isActive: true, category: trip.vehicleCategory } },
+      vehicles: { some: { isActive: true, category: trip.vehicleCategory, rideClass: trip.rideClass } },
     },
     take: 20,
   });
@@ -215,6 +221,7 @@ export async function claimOpenTripsForDriver(driverProfileId: string): Promise<
         driverId: driver.id,
         isActive: true,
         category: trip.vehicleCategory,
+        rideClass: trip.rideClass,
       },
     });
     if (!vehicleOk) continue;
@@ -294,6 +301,7 @@ export async function acceptOffer(params: {
         driverId: params.driverProfileId,
         isActive: true,
         category: trip.vehicleCategory,
+        rideClass: trip.rideClass,
       },
     });
     if (!vehicle) throw new Error("NO_VEHICLE");
