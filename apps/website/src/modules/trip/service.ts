@@ -342,6 +342,160 @@ export async function acceptOffer(params: {
   return updated;
 }
 
+const BUSY_TRIP_STATUSES: TripStatus[] = [
+  "ACCEPTED",
+  "DRIVER_EN_ROUTE",
+  "DRIVER_ARRIVED",
+  "IN_PROGRESS",
+];
+
+const REASSIGNABLE_STATUSES: TripStatus[] = [
+  "ACCEPTED",
+  "DRIVER_EN_ROUTE",
+  "DRIVER_ARRIVED",
+];
+
+/** Dispatch: manually assign a driver to a SEARCHING trip. */
+export async function opsAssignDriver(params: {
+  tripId: string;
+  driverProfileId: string;
+  actorId: string;
+}) {
+  const updated = await prisma.$transaction(async (tx) => {
+    const trip = await tx.trip.findUnique({ where: { id: params.tripId } });
+    if (!trip) throw new Error("NOT_FOUND");
+    if (trip.status !== "SEARCHING") throw new Error("TRIP_UNAVAILABLE");
+
+    const driver = await tx.driverProfile.findUnique({
+      where: { id: params.driverProfileId },
+    });
+    if (!driver || driver.status !== "APPROVED") throw new Error("DRIVER_UNAVAILABLE");
+    if (driver.communityId !== trip.communityId) throw new Error("DRIVER_WRONG_COMMUNITY");
+
+    const busy = await tx.trip.findFirst({
+      where: {
+        driverId: params.driverProfileId,
+        status: { in: BUSY_TRIP_STATUSES },
+      },
+    });
+    if (busy) throw new Error("ALREADY_ON_TRIP");
+
+    const vehicle = await tx.vehicle.findFirst({
+      where: {
+        driverId: params.driverProfileId,
+        isActive: true,
+        category: trip.vehicleCategory,
+        rideClass: trip.rideClass,
+      },
+    });
+    if (!vehicle) throw new Error("NO_VEHICLE");
+
+    await tx.dispatchOffer.updateMany({
+      where: { tripRequestId: trip.requestId, status: "PENDING" },
+      data: { status: "EXPIRED", respondedAt: new Date() },
+    });
+
+    const phase = phaseForStatus("ACCEPTED");
+    const next = await tx.trip.update({
+      where: { id: trip.id },
+      data: {
+        status: "ACCEPTED",
+        phase,
+        driverId: params.driverProfileId,
+        vehicleId: vehicle.id,
+        vehicleCategory: vehicle.category,
+        acceptedAt: new Date(),
+      },
+    });
+    await tx.tripRequest.update({
+      where: { id: trip.requestId },
+      data: { status: "ACCEPTED", phase },
+    });
+    await tx.tripEvent.create({
+      data: {
+        tripId: trip.id,
+        status: "ACCEPTED",
+        actorId: params.actorId,
+        note: "Assigned by dispatch",
+      },
+    });
+    return next;
+  });
+
+  void notifySafeJourneyEvent(updated.id, "assigned").catch((err) =>
+    console.error("safejourney notify assigned", err),
+  );
+  return updated;
+}
+
+/** Dispatch: swap driver on an assigned trip before the ride starts. */
+export async function opsReassignDriver(params: {
+  tripId: string;
+  driverProfileId: string;
+  actorId: string;
+}) {
+  const updated = await prisma.$transaction(async (tx) => {
+    const trip = await tx.trip.findUnique({ where: { id: params.tripId } });
+    if (!trip) throw new Error("NOT_FOUND");
+    if (!REASSIGNABLE_STATUSES.includes(trip.status)) throw new Error("TRIP_UNAVAILABLE");
+    if (trip.driverId === params.driverProfileId) throw new Error("SAME_DRIVER");
+
+    const driver = await tx.driverProfile.findUnique({
+      where: { id: params.driverProfileId },
+    });
+    if (!driver || driver.status !== "APPROVED") throw new Error("DRIVER_UNAVAILABLE");
+    if (driver.communityId !== trip.communityId) throw new Error("DRIVER_WRONG_COMMUNITY");
+
+    const busy = await tx.trip.findFirst({
+      where: {
+        driverId: params.driverProfileId,
+        status: { in: BUSY_TRIP_STATUSES },
+        id: { not: trip.id },
+      },
+    });
+    if (busy) throw new Error("ALREADY_ON_TRIP");
+
+    const vehicle = await tx.vehicle.findFirst({
+      where: {
+        driverId: params.driverProfileId,
+        isActive: true,
+        category: trip.vehicleCategory,
+        rideClass: trip.rideClass,
+      },
+    });
+    if (!vehicle) throw new Error("NO_VEHICLE");
+
+    await tx.dispatchOffer.updateMany({
+      where: { tripRequestId: trip.requestId, status: "PENDING" },
+      data: { status: "EXPIRED", respondedAt: new Date() },
+    });
+
+    const next = await tx.trip.update({
+      where: { id: trip.id },
+      data: {
+        driverId: params.driverProfileId,
+        vehicleId: vehicle.id,
+        vehicleCategory: vehicle.category,
+        reassignCount: { increment: 1 },
+      },
+    });
+    await tx.tripEvent.create({
+      data: {
+        tripId: trip.id,
+        status: trip.status,
+        actorId: params.actorId,
+        note: "Reassigned by dispatch",
+      },
+    });
+    return next;
+  });
+
+  void notifySafeJourneyEvent(updated.id, "assigned").catch((err) =>
+    console.error("safejourney notify reassigned", err),
+  );
+  return updated;
+}
+
 export async function declineOffer(params: {
   offerId: string;
   driverProfileId: string;

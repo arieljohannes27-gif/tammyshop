@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LocateFixed } from "lucide-react";
 import { Button, Input, Label, Skeleton } from "@/components/ui";
-import { Money, StatusChip } from "@/components/ds";
+import { QuoteStrip, StatusChip } from "@/components/ds";
 import { PlaceField, type SelectedPlace } from "@/components/cab/PlaceField";
 import { RideMap } from "@/components/cab/RideMap";
 
@@ -62,8 +63,8 @@ function toPlace(p: { id: string; label: string; address: string; lat: number; l
 }
 
 /**
- * DS2 — Customer book spine.
- * Map-forward · one primary CTA · progressive disclosure for advanced options.
+ * DS3 Phase 1 — Customer book spine.
+ * Destination-first · quote strip · Home/Work/School · map-forward.
  */
 export default function CustomerBookPage() {
   const router = useRouter();
@@ -212,11 +213,7 @@ export default function CustomerBookPage() {
     return () => clearTimeout(t);
   }, [pickup, dropoff, community, promoCode, rideClass, getQuote]);
 
-  function applySaved(fav: Favourite | undefined) {
-    if (!fav) {
-      setError("Save this place under Places first (Home, Work, or School).");
-      return;
-    }
+  function applySaved(fav: Favourite) {
     setDropoff(toPlace(fav));
     setError(null);
   }
@@ -312,34 +309,36 @@ export default function CustomerBookPage() {
     );
   }
 
-  const etaMin = quote ? Math.max(1, Math.round(quote.durationSeconds / 60)) : null;
   const bias = { lat: community.centerLat, lng: community.centerLng };
   const canBook = Boolean(quote) && !quoting && !loading;
+  const placeChips = [
+    { key: "home", label: "Home", fav: home },
+    { key: "work", label: "Work", fav: work },
+    { key: "school", label: "School", fav: school },
+  ] as const;
 
   return (
     <div className="-mx-4 flex min-h-[calc(100dvh-8rem)] flex-col sm:-mx-0">
-      {/* Map is the product */}
-      <div className="relative min-h-[42vh] flex-1 overflow-hidden sm:min-h-[48vh] sm:rounded-[24px]">
+      <div className="relative min-h-[40vh] flex-1 overflow-hidden sm:min-h-[46vh] sm:rounded-[24px]">
         <RideMap
           pickup={pickup}
           dropoff={dropoff}
           path={quote?.path}
           height={420}
-          className="h-full min-h-[42vh] rounded-none sm:min-h-[48vh] sm:rounded-[24px]"
+          className="h-full min-h-[40vh] rounded-none sm:min-h-[46vh] sm:rounded-[24px]"
         />
-        <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-paper/90 to-transparent px-4 pb-10 pt-3 sm:px-5 sm:pt-4">
+        <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-paper/95 via-paper/70 to-transparent px-4 pb-12 pt-3 sm:px-5 sm:pt-4">
           <p className="pointer-events-auto text-sm text-text-secondary">
             {hello}
             {name ? `, ${name}` : ""}
           </p>
-          <h1 className="pointer-events-auto mt-0.5 font-display text-2xl font-semibold tracking-tight text-ink">
+          <h1 className="pointer-events-auto mt-0.5 font-display text-[1.75rem] font-semibold tracking-tight text-ink">
             Where to?
           </h1>
         </div>
       </div>
 
-      {/* Bottom sheet — one job */}
-      <div className="relative z-10 -mt-6 rounded-t-[28px] bg-paper px-4 pb-6 pt-5 shadow-[0_-12px_40px_rgba(17,17,17,0.08)] sm:mt-4 sm:rounded-[22px] sm:shadow-[0_8px_30px_rgba(17,17,17,0.06)]">
+      <div className="relative z-10 -mt-6 rounded-t-[28px] bg-paper px-4 pb-8 pt-5 shadow-[0_-12px_40px_rgba(17,17,17,0.08)] sm:mt-4 sm:rounded-[22px] sm:shadow-[0_8px_30px_rgba(17,17,17,0.06)]">
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border sm:hidden" />
 
         {communities.length > 1 ? (
@@ -366,58 +365,82 @@ export default function CustomerBookPage() {
           </StatusChip>
         )}
 
-        <div className="mb-3 grid grid-cols-3 gap-2">
-          {[
-            { key: "home", label: "Home", fav: home },
-            { key: "work", label: "Work", fav: work },
-            { key: "school", label: "School", fav: school },
-          ].map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={() => applySaved(chip.fav)}
-              className={`rounded-[16px] py-3 text-center text-sm font-medium transition active:scale-[0.98] ${
-                chip.fav ? "bg-silver text-ink hover:bg-mustard/35" : "border border-dashed border-border text-text-muted"
-              }`}
-            >
-              {chip.label}
-            </button>
-          ))}
+        <div className="mb-4 grid grid-cols-3 gap-2">
+          {placeChips.map((chip) =>
+            chip.fav ? (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => applySaved(chip.fav!)}
+                className="rounded-[16px] bg-silver py-3.5 text-center text-sm font-semibold text-ink transition hover:bg-mustard/35 active:scale-[0.98]"
+              >
+                {chip.label}
+              </button>
+            ) : (
+              <Link
+                key={chip.key}
+                href="/customer/favourites"
+                className="rounded-[16px] border border-dashed border-border py-3.5 text-center text-sm font-medium text-text-muted transition hover:border-ink/30 hover:text-ink"
+              >
+                Set {chip.label}
+              </Link>
+            ),
+          )}
         </div>
+
+        {recents.length > 0 ? (
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {recents.slice(0, 6).map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => {
+                  setDropoff(toPlace(r));
+                  setError(null);
+                }}
+                className="max-w-[10rem] shrink-0 truncate rounded-full bg-silver px-3.5 py-2 text-left text-xs font-medium text-ink"
+              >
+                {r.label || r.address}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <div className="space-y-3">
           <div>
-            <div className="mb-1 flex items-center justify-between">
-              <Label>Pickup</Label>
+            <Label className="text-[13px] font-semibold text-ink">Destination</Label>
+            <div className="mt-1.5">
+              <PlaceField
+                value={dropoff}
+                onChange={setDropoff}
+                placeholder="Search destination"
+                bias={bias}
+                shortcuts={shortcuts}
+                autoFocus
+                size="lg"
+              />
+            </div>
+          </div>
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <Label className="text-[13px] font-medium text-text-secondary">Pickup</Label>
               <button
                 type="button"
-                className="text-xs font-medium text-ink underline-offset-2 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-ink"
                 onClick={useCurrentLocation}
                 disabled={loading}
               >
-                Use current location
+                <LocateFixed className="h-3.5 w-3.5" />
+                {loading ? "Locating…" : "Current location"}
               </button>
             </div>
             <PlaceField
               value={pickup}
               onChange={setPickup}
-              placeholder="Pickup address…"
+              placeholder="Pickup address"
               bias={bias}
               shortcuts={shortcuts}
             />
-          </div>
-          <div>
-            <Label>Destination</Label>
-            <div className="mt-1">
-              <PlaceField
-                value={dropoff}
-                onChange={setDropoff}
-                placeholder="Where are you going?"
-                bias={bias}
-                shortcuts={shortcuts}
-                autoFocus
-              />
-            </div>
           </div>
         </div>
 
@@ -444,7 +467,7 @@ export default function CustomerBookPage() {
               key={m}
               type="button"
               onClick={() => setPaymentMethod(m)}
-              className={`rounded-[16px] border px-3 py-3 text-sm font-medium transition ${
+              className={`rounded-[16px] border px-3 py-3.5 text-sm font-semibold transition ${
                 paymentMethod === m
                   ? "border-mustard bg-mustard/25 text-ink"
                   : "border-border text-text-secondary"
@@ -507,24 +530,25 @@ export default function CustomerBookPage() {
           </div>
         ) : null}
 
-        {quoting ? <p className="mt-3 text-sm text-text-muted">Getting fare…</p> : null}
-
-        {quote ? (
-          <div className="mt-4 flex items-end justify-between gap-3 rounded-[18px] bg-silver px-4 py-4">
-            <div>
-              <p className="text-xs font-medium text-text-secondary">Estimated fare</p>
-              <Money cents={quote.estimatedFareCents} size="lg" />
-            </div>
-            <p className="pb-1 text-sm text-text-secondary">
-              {(quote.distanceMeters / 1000).toFixed(1)} km · ~{etaMin} min
-            </p>
-          </div>
-        ) : null}
+        <div className="mt-4">
+          <QuoteStrip
+            loading={quoting && !quote}
+            fareCents={quote?.estimatedFareCents}
+            distanceMeters={quote?.distanceMeters}
+            durationSeconds={quote?.durationSeconds}
+          />
+        </div>
 
         {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
 
         <Button size="lg" className="mt-4 w-full" onClick={requestRide} disabled={!canBook}>
-          {loading ? "Requesting…" : quote ? "Confirm ride" : "Enter destination"}
+          {loading
+            ? "Requesting…"
+            : quote
+              ? "Book ride"
+              : pickup && dropoff
+                ? "Getting fare…"
+                : "Enter destination"}
         </Button>
       </div>
     </div>

@@ -5,11 +5,47 @@ import { Button, Card, Input, PageHeader } from "@/components/ui";
 import { DriverDailyEarningsChart } from "@/components/cab/MoneyChart";
 import { formatCurrency } from "@/lib/utils";
 
+async function downloadStatement(
+  title: string,
+  lines: { label: string; value: string }[],
+  rows: { date: string; kept: string; trips: string }[],
+) {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF();
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.text("MitchellsCAB", 14, 18);
+  doc.setFontSize(12);
+  doc.text(title, 14, 28);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  let y = 40;
+  for (const line of lines) {
+    doc.text(`${line.label}: ${line.value}`, 14, y);
+    y += 7;
+  }
+  y += 6;
+  doc.setFont("helvetica", "bold");
+  doc.text("Daily breakdown", 14, y);
+  y += 8;
+  doc.setFont("helvetica", "normal");
+  for (const row of rows) {
+    if (y > 280) {
+      doc.addPage();
+      y = 20;
+    }
+    doc.text(`${row.date}  ·  ${row.kept}  ·  ${row.trips} trips`, 14, y);
+    y += 6;
+  }
+  doc.save(`${title.replace(/\s+/g, "-").toLowerCase()}.pdf`);
+}
+
 export default function DriverEarningsPage() {
   const [data, setData] = useState<any>(null);
   const [amount, setAmount] = useState("100");
   const [error, setError] = useState<string | null>(null);
   const [days, setDays] = useState(14);
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   async function load(windowDays = days) {
     const res = await fetch(`/api/v1/driver/earnings?days=${windowDays}`);
@@ -60,6 +96,61 @@ export default function DriverEarningsPage() {
           <p className="text-sm text-text-secondary">This month</p>
           <p className="font-display text-2xl font-bold tabular">{formatCurrency(data.earnings.monthCents)}</p>
         </Card>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          variant="secondary"
+          disabled={pdfBusy}
+          onClick={async () => {
+            setPdfBusy(true);
+            try {
+              const series = (data.dailySeries || []).slice(-7);
+              await downloadStatement(
+                "Weekly earnings statement",
+                [
+                  { label: "This week", value: formatCurrency(data.earnings.weekCents) },
+                  { label: "Split", value: "You 90% · Platform 10%" },
+                ],
+                series.map((r: any) => ({
+                  date: r.label || r.date,
+                  kept: formatCurrency(r.youKeptCents),
+                  trips: String(r.tripCount),
+                })),
+              );
+            } finally {
+              setPdfBusy(false);
+            }
+          }}
+        >
+          PDF · Week
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={pdfBusy}
+          onClick={async () => {
+            setPdfBusy(true);
+            try {
+              const series = data.dailySeries || [];
+              await downloadStatement(
+                "Monthly earnings statement",
+                [
+                  { label: "This month", value: formatCurrency(data.earnings.monthCents) },
+                  { label: "Wallet available", value: formatCurrency(data.wallet?.availableCents || 0) },
+                ],
+                series.map((r: any) => ({
+                  date: r.label || r.date,
+                  kept: formatCurrency(r.youKeptCents),
+                  trips: String(r.tripCount),
+                })),
+              );
+            } finally {
+              setPdfBusy(false);
+            }
+          }}
+        >
+          PDF · Month
+        </Button>
       </div>
 
       <Card elevated className="p-5">

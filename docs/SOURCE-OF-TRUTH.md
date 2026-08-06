@@ -19,7 +19,7 @@ Implementation proceeds only via authorised packages (Year-1 Build Plan + Archit
 | Product & Architecture Directive (doc 13) | 2026-08-02 — **approved** (`1` / APPROVE DIRECTIVE) |
 | DS2 Mobility Product Design | 2026-08-06 — **approved** (`APPROVE DS2`) |
 
-**Next:** DS2 slices — Customer book spine → Driver cockpit → Dispatch → Admin. PayFast host cutover when ready ([PF-PAYFAST-LAUNCH.md](./operating-system/PF-PAYFAST-LAUNCH.md)).
+**Next:** DS3 Phase 0 → 1 (PDS kit → Customer book). PayFast host cutover when ready ([PF-PAYFAST-LAUNCH.md](./operating-system/PF-PAYFAST-LAUNCH.md)).
 
 **G1–G3 + P1–P5 + B1–B8 + A0–A5 + F1 + I1 + SJ1 + X1–X3 + Y1A + L1 + R1 + D1 + DS2 complete.**  
 
@@ -78,6 +78,7 @@ Implementation proceeds only via authorised packages (Year-1 Build Plan + Archit
 | R1 Ride classes | [R1-RIDE-CLASSES.md](./operating-system/R1-RIDE-CLASSES.md) |
 | D1 Driver profile | [D1-DRIVER-PROFILE.md](./operating-system/D1-DRIVER-PROFILE.md) |
 | DS2 Mobility product design | [DS2-MOBILITY-PRODUCT-DESIGN.md](./operating-system/DS2-MOBILITY-PRODUCT-DESIGN.md) |
+| DS3 One platform design (Customer·Driver·Dispatch·Admin) | [DS3-ONE-PLATFORM-DESIGN.md](./operating-system/DS3-ONE-PLATFORM-DESIGN.md) |
 | Y1A Ride demo day | [Y1A-RIDE-DEMO-DAY.md](./operating-system/Y1A-RIDE-DEMO-DAY.md) |
 | G3 Brand asset intake | [G3-BRAND-ASSET-INTAKE.md](./operating-system/G3-BRAND-ASSET-INTAKE.md) |
 | X1 Multi-community | [X1-MULTI-COMMUNITY.md](./operating-system/X1-MULTI-COMMUNITY.md) |

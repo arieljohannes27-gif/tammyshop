@@ -33,7 +33,7 @@ export async function GET(_req: Request, ctx: Ctx) {
 
 export async function PATCH(req: Request, ctx: Ctx) {
   try {
-    const session = await requireRole("SUPPORT", "ADMIN", "SUPER_ADMIN");
+    const session = await requireRole("SUPPORT", "ADMIN", "SUPER_ADMIN", "DISPATCHER");
     const { id } = await ctx.params;
     const body = z
       .object({

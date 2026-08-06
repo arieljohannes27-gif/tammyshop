@@ -1,9 +1,9 @@
-import { CabShell } from "@/components/cab/Shell";
+import { DeskChrome } from "@/components/ds";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <CabShell
-      title="Admin"
+    <DeskChrome
+      title="Control"
       roleLabel="Admin"
       homeHref="/admin"
       nav={[
@@ -18,6 +18,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       ]}
     >
       {children}
-    </CabShell>
+    </DeskChrome>
   );
 }

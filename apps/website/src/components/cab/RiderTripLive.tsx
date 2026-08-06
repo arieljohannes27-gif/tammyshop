@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { Star } from "lucide-react";
 import { RideMap } from "@/components/cab/RideMap";
+import { JourneyLine, Money, PersonCard, SearchingState } from "@/components/ds";
 import { Button, Input } from "@/components/ui";
 import { formatCurrency } from "@/lib/utils";
 import { CANCEL_REASONS_RIDER } from "@/lib/trip-copy";
@@ -79,12 +79,6 @@ function timelineIndex(status: string): { doneThrough: number; live: number } {
     return { doneThrough: 3, live: -1 };
   }
   return { doneThrough: 0, live: 0 };
-}
-
-function initials(name: string | null) {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "?";
 }
 
 function ActionTile({
@@ -209,82 +203,21 @@ export function RiderTripLive(props: RiderTripLiveProps) {
           </div>
         </div>
 
-        {/* Route */}
-        <div className="mt-4 flex gap-3 rounded-2xl bg-silver/90 px-3.5 py-3">
-          <div className="flex flex-col items-center pt-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#2D9CFF]" />
-            <span className="my-1 w-px flex-1 bg-border" />
-            <span className="h-2.5 w-2.5 rounded-sm bg-ink" />
-          </div>
-          <div className="min-w-0 flex-1 space-y-3">
-            <div>
-              <p className="text-xs font-semibold text-ink">Pick up</p>
-              <p className="truncate text-sm text-text-secondary">{props.pickupAddress}</p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-ink">Drop off</p>
-              <p className="truncate text-sm text-text-secondary">{props.dropoffAddress}</p>
-            </div>
-          </div>
-        </div>
+        <JourneyLine className="mt-4" from={props.pickupAddress} to={props.dropoffAddress} />
 
-        {/* Driver */}
         {props.driverName ? (
-          <div className="mt-4 flex items-center gap-3">
-            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-[#f5d76e] via-mustard to-[#c9920a] ring-2 ring-mustard/50">
-              {props.driverPhotoUrl ? (
-                <Image
-                  src={props.driverPhotoUrl}
-                  alt={props.driverName}
-                  fill
-                  sizes="56px"
-                  className="object-cover"
-                  unoptimized
-                />
-              ) : (
-                <span className="flex h-full w-full items-center justify-center font-display text-lg font-bold text-ink">
-                  {initials(props.driverName)}
-                </span>
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate font-display text-base font-bold text-ink">
-                  {firstName}
-                  {props.driverName.includes(" ") ? ` ${props.driverName.split(" ").slice(-1)[0]?.[0]}.` : ""}
-                </p>
-                {props.driverRating != null ? (
-                  <span className="text-xs font-semibold text-ink">
-                    ★ {Number(props.driverRating).toFixed(1)}
-                  </span>
-                ) : null}
-              </div>
-              {props.vehicleLabel ? (
-                <p className="truncate text-sm text-text-secondary">{props.vehicleLabel}</p>
-              ) : null}
-              {props.driverBadges && props.driverBadges.length > 0 ? (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {props.driverBadges.map((b) => (
-                    <span
-                      key={b.id}
-                      className="rounded-full bg-mustard/30 px-2 py-0.5 text-[10px] font-semibold text-ink"
-                    >
-                      {b.label}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              {props.verified ? (
-                <p className="mt-0.5 text-xs font-medium text-[#2D9CFF]">Verified driver</p>
-              ) : null}
-            </div>
-          </div>
+          <PersonCard
+            className="mt-4"
+            name={props.driverName}
+            photoUrl={props.driverPhotoUrl}
+            rating={props.driverRating}
+            subtitle={props.vehicleLabel}
+            badges={props.driverBadges}
+            verified={props.verified}
+          />
         ) : props.status === "SEARCHING" ? (
-          <div className="mt-4 rounded-2xl bg-silver/90 px-3.5 py-3">
-            <p className="text-sm text-text-secondary">Looking for a nearby driver…</p>
-            <p className="mt-1 text-xs text-text-muted">
-              Keep this screen open — drivers who go online will get your request.
-            </p>
+          <div className="mt-4">
+            <SearchingState />
           </div>
         ) : null}
 
@@ -432,6 +365,22 @@ export function RiderTripLive(props: RiderTripLiveProps) {
           </div>
         ) : null}
 
+        {props.canRate || props.rated || props.status === "PAID" || props.status === "RATED" ? (
+          <div className="mt-4 rounded-[22px] border border-border/70 bg-paper p-4">
+            <p className="font-display text-sm font-semibold text-ink">Trip receipt</p>
+            <div className="mt-3 flex items-end justify-between gap-3">
+              <div>
+                <p className="text-xs text-text-muted">Total</p>
+                <Money cents={props.fareCents} size="lg" />
+              </div>
+              <p className="pb-1 text-sm font-medium text-text-secondary">{payLabel}</p>
+            </div>
+            {props.canRate ? (
+              <p className="mt-2 text-xs text-text-muted">Tips coming soon — rate your driver below.</p>
+            ) : null}
+          </div>
+        ) : null}
+
         {props.canRate ? (
           <div className="mt-4 rounded-2xl bg-silver p-4">
             <p className="font-display font-semibold text-ink">How was your ride?</p>
@@ -451,14 +400,14 @@ export function RiderTripLive(props: RiderTripLiveProps) {
                 </button>
               ))}
             </div>
-            <Button className="mt-3" onClick={props.onRate}>
+            <Button className="mt-3 w-full" size="lg" onClick={props.onRate}>
               Submit rating
             </Button>
           </div>
         ) : null}
 
         {props.status === "RATED" || props.rated ? (
-          <p className="mt-4 text-sm text-text-secondary">Thanks for your feedback.</p>
+          <p className="mt-4 text-center text-sm text-text-secondary">Thanks — your feedback helps drivers improve.</p>
         ) : null}
 
         {props.canCancel ? (

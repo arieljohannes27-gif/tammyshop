@@ -1,14 +1,20 @@
-import { CabShell } from "@/components/cab/Shell";
+import { DeskChrome } from "@/components/ds";
 
 export default function OpsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <CabShell
-      title="Live map"
+    <DeskChrome
+      title="Mission control"
       roleLabel="Dispatch"
       homeHref="/ops"
-      nav={[{ href: "/ops", label: "Live map" }]}
+      wide
+      nav={[
+        { href: "/ops", label: "Live board" },
+        { href: "/ops#sos", label: "SOS" },
+        { href: "/ops#lost-property", label: "Lost property" },
+        { href: "/ops/support", label: "Support" },
+      ]}
     >
       {children}
-    </CabShell>
+    </DeskChrome>
   );
 }

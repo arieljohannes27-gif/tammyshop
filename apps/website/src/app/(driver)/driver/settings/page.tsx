@@ -302,7 +302,7 @@ export default function DriverSettingsPage() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Link
           href="/driver/academy"
           className="rounded-2xl border border-border/70 bg-paper px-3 py-3 text-center text-sm font-semibold text-ink shadow-sm"
@@ -314,6 +314,12 @@ export default function DriverSettingsPage() {
           className="rounded-2xl border border-border/70 bg-paper px-3 py-3 text-center text-sm font-semibold text-ink shadow-sm"
         >
           Earnings
+        </Link>
+        <Link
+          href="/driver/lost-property"
+          className="rounded-2xl border border-border/70 bg-paper px-3 py-3 text-center text-sm font-semibold text-ink shadow-sm"
+        >
+          Lost property
         </Link>
         <Link
           href="/driver/documents"

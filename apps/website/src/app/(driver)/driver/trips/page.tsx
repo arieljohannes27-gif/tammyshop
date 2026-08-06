@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Card, Skeleton } from "@/components/ui";
-import { Money, StatusChip } from "@/components/ds";
+import { EmptyState, Money, StatusChip } from "@/components/ds";
 import { format } from "date-fns";
 
 export default function DriverTripsPage() {
@@ -31,9 +31,12 @@ export default function DriverTripsPage() {
       </div>
 
       {!trips.length ? (
-        <Card className="p-8 text-center text-sm text-text-secondary">
-          No trips yet. Go online on Drive to receive requests.
-        </Card>
+        <EmptyState
+          title="No trips yet"
+          detail="Go online on Drive to receive requests. Completed trips will show here."
+          actionLabel="Go to Drive"
+          href="/driver"
+        />
       ) : (
         <ul className="space-y-3">
           {trips.map((t) => (

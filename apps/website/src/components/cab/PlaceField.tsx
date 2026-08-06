@@ -21,6 +21,8 @@ type PlaceFieldProps = {
   /** Extra rows under search (recents / saved) when query empty */
   shortcuts?: SelectedPlace[];
   autoFocus?: boolean;
+  /** DS3 Phase 1 — large destination field */
+  size?: "md" | "lg";
 };
 
 export function PlaceField({
@@ -31,6 +33,7 @@ export function PlaceField({
   bias,
   shortcuts = [],
   autoFocus,
+  size = "md",
 }: PlaceFieldProps) {
   const [query, setQuery] = useState(value?.address || "");
   const [results, setResults] = useState<SelectedPlace[]>([]);
@@ -102,11 +105,13 @@ export function PlaceField({
       {label ? <Label>{label}</Label> : null}
       <div className={`relative ${label ? "mt-1" : ""}`}>
         <MapPin
-          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-map-blue"
+          className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-map-blue ${
+            size === "lg" ? "h-5 w-5" : "h-4 w-4"
+          }`}
           strokeWidth={1.75}
         />
         <Input
-          className="pl-10"
+          className={`pl-10 ${size === "lg" ? "h-14 text-[15px]" : ""}`}
           value={query}
           placeholder={placeholder}
           autoFocus={autoFocus}

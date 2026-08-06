@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { KpiStat, KpiStrip } from "@/components/ds";
 import { Card, PageHeader, Skeleton } from "@/components/ui";
 import { formatCurrency } from "@/lib/utils";
 
@@ -70,23 +71,16 @@ export default function AdminOverviewPage() {
             Open financials &amp; charts →
           </Link>
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            ["GMV (paid)", formatCurrency(report.gmvCents)],
-            ["Commission", formatCurrency(report.commissionCents)],
-            ["Cash", formatCurrency(report.cashCents)],
-            ["Card", formatCurrency(report.payfastCents)],
-            ["Paid trips", String(report.completed)],
-            ["All trips", String(report.trips)],
-            ["Approved drivers", String(report.drivers)],
-            ["Customers", String(report.customers)],
-          ].map(([label, value]) => (
-            <Card key={label} className="p-5">
-              <p className="text-sm text-text-secondary">{label}</p>
-              <p className="mt-1 font-display text-2xl font-bold tabular text-ink">{value}</p>
-            </Card>
-          ))}
-        </div>
+        <KpiStrip className="mt-4 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiStat label="GMV (paid)" value={formatCurrency(report.gmvCents)} />
+          <KpiStat label="Commission" value={formatCurrency(report.commissionCents)} />
+          <KpiStat label="Cash" value={formatCurrency(report.cashCents)} />
+          <KpiStat label="Card" value={formatCurrency(report.payfastCents)} />
+          <KpiStat label="Paid trips" value={String(report.completed)} />
+          <KpiStat label="All trips" value={String(report.trips)} />
+          <KpiStat label="Approved drivers" value={String(report.drivers)} />
+          <KpiStat label="Customers" value={String(report.customers)} />
+        </KpiStrip>
       </div>
 
       {payments ? (

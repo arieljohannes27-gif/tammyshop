@@ -2,9 +2,15 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigation } from "lucide-react";
 import { Button, Card, Skeleton } from "@/components/ui";
-import { Money, OnlineToggle, StatusChip } from "@/components/ds";
+import {
+  KpiStat,
+  KpiStrip,
+  Money,
+  OnlineToggle,
+  RequestCard,
+  StatusChip,
+} from "@/components/ds";
 import { getNavigationUrl } from "@/lib/maps";
 import { paymentMethodLabel } from "@/lib/payment-labels";
 import { driverStatusCopy } from "@/lib/trip-copy";
@@ -33,8 +39,7 @@ function statusLabel(status: string, rejectionReason?: string | null) {
 }
 
 /**
- * DS2 — Driver cockpit.
- * Instant answers: online? earnings? requests?
+ * DS3 Phase 2 — Driver business cockpit.
  */
 export default function DriverHomePage() {
   const [driver, setDriver] = useState<any>(null);
@@ -43,6 +48,7 @@ export default function DriverHomePage() {
   const [hasVehicle, setHasVehicle] = useState(true);
   const [todayCents, setTodayCents] = useState<number | null>(null);
   const [tripsToday, setTripsToday] = useState<number | null>(null);
+  const [cockpit, setCockpit] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [, setTick] = useState(0);
@@ -80,15 +86,27 @@ export default function DriverHomePage() {
     }
   }, []);
 
+  const loadCockpit = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/driver/cockpit");
+      const data = await res.json();
+      if (res.ok) setCockpit(data.cockpit);
+    } catch {
+      /* non-blocking */
+    }
+  }, []);
+
   useEffect(() => {
     load();
     loadEarnings();
+    loadCockpit();
     const t = setInterval(() => {
       load();
       loadEarnings();
+      loadCockpit();
     }, 3000);
     return () => clearInterval(t);
-  }, [load, loadEarnings]);
+  }, [load, loadEarnings, loadCockpit]);
 
   useEffect(() => {
     const fresh = offers.filter((o) => !knownOfferIds.current.has(o.id));
@@ -245,35 +263,69 @@ export default function DriverHomePage() {
       <div className="rounded-[22px] bg-silver px-5 py-6">
         <p className="text-sm font-medium text-text-secondary">Today’s earnings</p>
         <Money cents={todayCents ?? 0} size="hero" className="mt-1 block" />
-        <div className="mt-4 flex flex-wrap gap-4 text-sm text-text-secondary">
-          <span>
-            <span className="font-display font-semibold tabular text-ink">{tripsToday ?? "—"}</span>{" "}
-            trips
-          </span>
-          <Link href="/driver/earnings" className="font-medium text-ink underline-offset-2 hover:underline">
-            Full breakdown
-          </Link>
-        </div>
+        <Link
+          href="/driver/earnings"
+          className="mt-3 inline-block text-sm font-medium text-ink underline-offset-2 hover:underline"
+        >
+          Full breakdown
+        </Link>
       </div>
 
-      <Link
-        href="/driver/academy"
-        className="flex items-center justify-between rounded-[22px] border border-mustard/50 bg-mustard/20 px-5 py-4"
-      >
-        <div>
-          <p className="font-display font-semibold text-ink">Driver Academy</p>
-          <p className="mt-0.5 text-sm text-text-secondary">
-            Finish courses → earn badges → riders trust you more
-          </p>
-        </div>
-        <span className="text-sm font-semibold text-ink">Go →</span>
-      </Link>
+      <KpiStrip>
+        <KpiStat label="Trips today" value={tripsToday ?? "—"} />
+        <KpiStat label="Rating" value={rating ? `★ ${rating}` : "—"} />
+        <KpiStat
+          label="Accept rate"
+          value={cockpit?.acceptRate != null ? `${cockpit.acceptRate}%` : "—"}
+          hint="Last 30 days"
+        />
+        <KpiStat
+          label="Complete rate"
+          value={cockpit?.completionRate != null ? `${cockpit.completionRate}%` : "—"}
+          hint="Last 30 days"
+        />
+        <KpiStat
+          label="Trip hours"
+          value={cockpit?.hoursOnlineApprox != null ? `${cockpit.hoursOnlineApprox}h` : "—"}
+          hint="Completed trips · 30d"
+        />
+        <KpiStat label="Demand" value={cockpit?.demandLabel || "—"} />
+        <KpiStat label="Bonus" value={cockpit?.hasBadges ? "Eligible" : "Academy"} hint={cockpit?.bonusLabel} />
+        <KpiStat label="Community" value={driver.community?.name || "—"} />
+      </KpiStrip>
 
       <OnlineToggle
+        size="hero"
         online={Boolean(driver.isOnline)}
         disabled={driver.status !== "APPROVED"}
         onToggle={() => void toggleOnline()}
+        demandHint={
+          driver.isOnline
+            ? cockpit?.demandLabel
+              ? `${cockpit.demandLabel} · tap to go offline`
+              : "Tap to go offline"
+            : cockpit?.demandLabel
+              ? `${cockpit.demandLabel} · go online to earn`
+              : "Tap to receive ride requests"
+        }
       />
+
+      <div className="grid grid-cols-2 gap-2">
+        <Link
+          href="/driver/academy"
+          className="rounded-[18px] border border-mustard/50 bg-mustard/20 px-4 py-3"
+        >
+          <p className="font-display text-sm font-semibold text-ink">Academy</p>
+          <p className="mt-0.5 text-xs text-text-secondary">Earn badges</p>
+        </Link>
+        <Link
+          href="/driver/lost-property"
+          className="rounded-[18px] border border-border/70 bg-paper px-4 py-3"
+        >
+          <p className="font-display text-sm font-semibold text-ink">Lost property</p>
+          <p className="mt-0.5 text-xs text-text-secondary">Report an item</p>
+        </Link>
+      </div>
 
       {!hasVehicle && driver.status === "APPROVED" ? (
         <p className="text-sm text-warning">
@@ -308,7 +360,6 @@ export default function DriverHomePage() {
         </Card>
       ) : null}
 
-      {/* Request cards — safe glance */}
       <div className="space-y-3">
         <h2 className="font-display text-lg font-semibold text-ink">Requests</h2>
         {offers.map((o) => {
@@ -325,65 +376,24 @@ export default function DriverHomePage() {
             o.pickupMeters != null ? `${(o.pickupMeters / 1000).toFixed(1)} km away` : null;
 
           return (
-            <Card key={o.id} elevated className="border-mustard/40 p-5 ring-1 ring-mustard/30">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-text-secondary">Pickup</p>
-                  <p className="font-display text-lg font-semibold leading-snug text-ink">
-                    {o.tripRequest.pickupAddress}
-                  </p>
-                  <p className="mt-2 text-xs font-medium text-text-secondary">Drop-off</p>
-                  <p className="text-sm text-ink">{o.tripRequest.dropoffAddress}</p>
-                </div>
-                <div className="shrink-0 rounded-[14px] bg-ink px-3 py-2 text-center text-paper">
-                  <p className="font-display text-xl font-bold tabular">{secondsLeft}</p>
-                  <p className="text-[10px] opacity-70">sec</p>
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-[16px] bg-silver p-3">
-                  <p className="text-xs text-text-secondary">You earn</p>
-                  <Money cents={o.youEarnCents} size="md" />
-                </div>
-                <div className="rounded-[16px] bg-silver p-3">
-                  <p className="text-xs text-text-secondary">Details</p>
-                  <p className="mt-1 text-sm font-medium text-ink">
-                    {pickupKm || "Nearby"}
-                    {o.tripRequest.paymentMethod
-                      ? ` · ${paymentMethodLabel(o.tripRequest.paymentMethod)}`
-                      : ""}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                <a href={gmaps} target="_blank" rel="noreferrer">
-                  <Button size="sm" variant="secondary">
-                    <Navigation className="h-4 w-4" /> Maps
-                  </Button>
-                </a>
-                <a href={waze} target="_blank" rel="noreferrer">
-                  <Button size="sm" variant="secondary">
-                    Waze
-                  </Button>
-                </a>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={() => decline(o.id)}
-                  disabled={secondsLeft <= 0}
-                >
-                  Decline
-                </Button>
-                <Button size="lg" onClick={() => accept(o.id)} disabled={secondsLeft <= 0 || !!activeTrip}>
-                  Accept
-                </Button>
-              </div>
-            </Card>
+            <RequestCard
+              key={o.id}
+              pickupAddress={o.tripRequest.pickupAddress}
+              dropoffAddress={o.tripRequest.dropoffAddress}
+              youEarnCents={o.youEarnCents}
+              secondsLeft={secondsLeft}
+              pickupKmLabel={pickupKm}
+              paymentLabel={
+                o.tripRequest.paymentMethod
+                  ? paymentMethodLabel(o.tripRequest.paymentMethod)
+                  : null
+              }
+              mapsUrl={gmaps}
+              wazeUrl={waze}
+              onAccept={() => void accept(o.id)}
+              onDecline={() => void decline(o.id)}
+              acceptDisabled={!!activeTrip}
+            />
           );
         })}
 
@@ -401,7 +411,7 @@ export default function DriverHomePage() {
                 ? "Finish your active trip before new requests appear."
                 : driver.isOnline
                   ? "When someone books near you, a request card appears here."
-                  : "One tap on the toggle above — then requests show in this list."}
+                  : "Use Go online above — then requests show in this list."}
             </p>
           </div>
         ) : null}
@@ -409,3 +419,4 @@ export default function DriverHomePage() {
     </div>
   );
 }
+

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   try {
     const session = await requireSession();
-    const isStaff = ["SUPPORT", "ADMIN", "SUPER_ADMIN"].includes(session.role);
+    const isStaff = ["SUPPORT", "ADMIN", "SUPER_ADMIN", "DISPATCHER"].includes(session.role);
     const tickets = await prisma.supportTicket.findMany({
       where: isStaff ? {} : { openerId: session.userId },
       include: {
