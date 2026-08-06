@@ -4,7 +4,7 @@
 **Status:** Ops package ready — 2026-08-03  
 **Local check:** keys present · `productionSafe: true` · sandbox on · target `NEXT_PUBLIC_APP_URL=https://mitchellscab.vercel.app`  
 
-**Live blocker:** `mitchellscab.vercel.app` not deployed yet — working host is still `tammyshop-six.vercel.app`. Finish steps: [PF-FINISH-CHECKLIST.md](./PF-FINISH-CHECKLIST.md)  
+**Live blocker:** Target brand host `mitchellscab.vercel.app` may still be behind Vercel Deployment Protection. Working public host (PayFast-reachable) remains the legacy alias `tammyshop-six.vercel.app` until cutover. Finish steps: [PF-FINISH-CHECKLIST.md](./PF-FINISH-CHECKLIST.md)  
 **Depends on:** P4 (payment truth), A1 PaymentPort  
 **Scope:** Merchant keys on Vercel · HTTPS app URL · health gate · sandbox → live  
 **Out of scope:** Committing secrets · changing cash path · new card providers

@@ -22,7 +22,7 @@ Implementation proceeds only via authorised packages (Year-1 Build Plan + Archit
 
 **G1–G3 + P1–P5 + B1–B8 + A0–A5 + F1 + I1 + SJ1 + X1–X3 + Y1A + L1 + R1 + D1 complete. Directive approved.**  
 
-**PayFast launch:** live at https://tammyshop-six.vercel.app · `payments.productionSafe: true` (sandbox). Smoke-test card pay; later `PAYFAST_SANDBOX=false` for live money. See [PF-FINISH-CHECKLIST.md](./operating-system/PF-FINISH-CHECKLIST.md).
+**PayFast launch:** working public host may still be the legacy Vercel alias `https://tammyshop-six.vercel.app` until Deployment Protection is cleared on `https://mitchellscab.vercel.app`. Prefer documenting both: **current public URL** vs **target brand URL**. `payments.productionSafe: true` (sandbox). Smoke-test card pay; later `PAYFAST_SANDBOX=false` for live money. See [PF-FINISH-CHECKLIST.md](./operating-system/PF-FINISH-CHECKLIST.md).
 
 ---
 
