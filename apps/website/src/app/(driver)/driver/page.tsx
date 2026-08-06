@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigation } from "lucide-react";
 import { Button, Card, Skeleton } from "@/components/ui";
-import { formatCurrency } from "@/lib/utils";
+import { Money, OnlineToggle, StatusChip } from "@/components/ds";
 import { getNavigationUrl } from "@/lib/maps";
 import { paymentMethodLabel } from "@/lib/payment-labels";
 import { driverStatusCopy } from "@/lib/trip-copy";
@@ -12,29 +12,37 @@ import { driverStatusCopy } from "@/lib/trip-copy";
 function statusLabel(status: string, rejectionReason?: string | null) {
   switch (status) {
     case "APPROVED":
-      return { title: "Ready to drive", detail: null as string | null };
+      return { title: "Ready to drive", detail: null as string | null, tone: "success" as const };
     case "PENDING":
       return {
         title: "Waiting for approval",
-        detail: "Upload your required documents, then wait for admin review.",
+        detail: "Upload your documents, then wait for review.",
+        tone: "warning" as const,
       };
     case "REJECTED":
       return {
-        title: "Application needs changes",
+        title: "Needs changes",
         detail: rejectionReason || "Update your documents and resubmit.",
+        tone: "danger" as const,
       };
     case "SUSPENDED":
-      return { title: "Account suspended", detail: "Contact support for help." };
+      return { title: "Suspended", detail: "Contact support for help.", tone: "danger" as const };
     default:
-      return { title: status, detail: null };
+      return { title: status, detail: null, tone: "neutral" as const };
   }
 }
 
+/**
+ * DS2 — Driver cockpit.
+ * Instant answers: online? earnings? requests?
+ */
 export default function DriverHomePage() {
   const [driver, setDriver] = useState<any>(null);
   const [offers, setOffers] = useState<any[]>([]);
   const [activeTrip, setActiveTrip] = useState<any>(null);
   const [hasVehicle, setHasVehicle] = useState(true);
+  const [todayCents, setTodayCents] = useState<number | null>(null);
+  const [tripsToday, setTripsToday] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [, setTick] = useState(0);
@@ -58,13 +66,30 @@ export default function DriverHomePage() {
     }
   }, []);
 
+  const loadEarnings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/driver/earnings");
+      const data = await res.json();
+      if (!res.ok) return;
+      setTodayCents(data.earnings?.dayCents ?? 0);
+      const series = data.dailySeries as { tripCount: number }[] | undefined;
+      const today = series?.[series.length - 1];
+      setTripsToday(today?.tripCount ?? 0);
+    } catch {
+      /* non-blocking */
+    }
+  }, []);
+
   useEffect(() => {
     load();
-    const t = setInterval(load, 3000);
+    loadEarnings();
+    const t = setInterval(() => {
+      load();
+      loadEarnings();
+    }, 3000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, loadEarnings]);
 
-  // Y1A — beep once when a new offer id appears
   useEffect(() => {
     const fresh = offers.filter((o) => !knownOfferIds.current.has(o.id));
     for (const o of offers) knownOfferIds.current.add(o.id);
@@ -168,15 +193,7 @@ export default function DriverHomePage() {
       <Card className="space-y-3 p-6">
         <p className="font-display text-lg font-semibold text-ink">Drive home unavailable</p>
         <p className="text-sm text-danger">{loadError}</p>
-        <p className="text-sm text-text-secondary">
-          Log in with a driver account (demo: driver@mitchellscab.co.za), then refresh.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void load()}>Try again</Button>
-          <Link href="/login">
-            <Button variant="secondary">Log in</Button>
-          </Link>
-        </div>
+        <Button onClick={() => void load()}>Try again</Button>
       </Card>
     );
   }
@@ -191,111 +208,96 @@ export default function DriverHomePage() {
   }
 
   const label = statusLabel(driver.status, driver.rejectionReason);
+  const rating =
+    typeof driver.ratingAvg === "number" ? Number(driver.ratingAvg).toFixed(1) : null;
 
   return (
     <div className="space-y-5">
-      <Link
-        href="/driver/settings"
-        className="block rounded-[22px] border border-border/60 bg-paper p-4 shadow-sm transition hover:border-mustard/50"
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink">
-            {driver.user?.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={driver.user.avatarUrl} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <span className="font-display text-sm font-bold text-mustard">
-                {(driver.user?.fullName || "D")
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((p: string) => p[0])
-                  .join("")
-                  .toUpperCase()}
-              </span>
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-display font-semibold text-ink">
-              {driver.user?.fullName || "Your profile"}
-            </p>
-            <p className="text-xs text-text-secondary">
-              {label.title}
-              {typeof driver.ratingAvg === "number" ? ` · ★ ${Number(driver.ratingAvg).toFixed(1)}` : ""}
-              {" · "}
-              Edit photo, bio & vehicle →
-            </p>
+      {/* Identity row */}
+      <Link href="/driver/settings" className="flex items-center gap-3">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink">
+          {driver.user?.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={driver.user.avatarUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span className="font-display text-sm font-bold text-mustard">
+              {(driver.user?.fullName || "D")
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((p: string) => p[0])
+                .join("")
+                .toUpperCase()}
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display font-semibold text-ink">
+            {driver.user?.fullName || "Driver"}
+          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <StatusChip tone={label.tone}>{label.title}</StatusChip>
+            {rating ? <span className="text-xs text-text-secondary">★ {rating}</span> : null}
           </div>
         </div>
       </Link>
 
+      {/* Earnings hero — the business */}
+      <div className="rounded-[22px] bg-silver px-5 py-6">
+        <p className="text-sm font-medium text-text-secondary">Today’s earnings</p>
+        <Money cents={todayCents ?? 0} size="hero" className="mt-1 block" />
+        <div className="mt-4 flex flex-wrap gap-4 text-sm text-text-secondary">
+          <span>
+            <span className="font-display font-semibold tabular text-ink">{tripsToday ?? "—"}</span>{" "}
+            trips
+          </span>
+          <Link href="/driver/earnings" className="font-medium text-ink underline-offset-2 hover:underline">
+            Full breakdown
+          </Link>
+        </div>
+      </div>
+
+      <OnlineToggle
+        online={Boolean(driver.isOnline)}
+        disabled={driver.status !== "APPROVED"}
+        onToggle={() => void toggleOnline()}
+      />
+
+      {!hasVehicle && driver.status === "APPROVED" ? (
+        <p className="text-sm text-warning">
+          Add a vehicle before accepting rides.{" "}
+          <Link href="/driver/documents" className="mc-link">
+            Documents
+          </Link>
+        </p>
+      ) : null}
+      {driver.status !== "APPROVED" ? (
+        <p className="text-sm text-text-secondary">
+          {label.detail}{" "}
+          <Link href="/driver/documents" className="mc-link">
+            Continue setup
+          </Link>
+        </p>
+      ) : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
+
       {activeTrip ? (
-        <Card
-          elevated
-          className={`p-5 ${
-            ["COMPLETED", "FAILED_PAYMENT"].includes(activeTrip.status)
-              ? "border-mustard bg-mustard/25 shadow-[0_8px_30px_rgba(255,199,44,0.25)]"
-              : "border-mustard/40 bg-mustard/15"
-          }`}
-        >
-          <p className="text-sm font-medium text-ink">
-            {["COMPLETED", "FAILED_PAYMENT"].includes(activeTrip.status)
-              ? "Finish payment to free your next ride"
-              : "Active trip"}
-          </p>
-          <p className="mt-1 font-display text-lg font-bold text-ink">{activeTrip.dropoffAddress}</p>
+        <Card elevated className="border-mustard/50 bg-mustard/15 p-5">
+          <StatusChip tone="live">Active trip</StatusChip>
+          <p className="mt-2 font-display text-lg font-semibold text-ink">{activeTrip.dropoffAddress}</p>
           <p className="text-sm text-text-secondary">
             {driverStatusCopy(activeTrip.status, activeTrip.paymentMethod).title}
           </p>
           <Link href={`/driver/trips/${activeTrip.id}`} className="mt-4 block">
             <Button className="w-full" size="lg">
-              {["COMPLETED", "FAILED_PAYMENT"].includes(activeTrip.status)
-                ? "Confirm payment →"
-                : "Continue trip"}
+              Continue trip
             </Button>
           </Link>
         </Card>
       ) : null}
 
-      <Card elevated className="p-6">
-        <p className="text-sm text-text-secondary">{label.title}</p>
-        <h2 className="mt-1 font-display text-2xl font-bold text-ink">
-          {driver.isOnline ? "You’re online" : "You’re offline"}
-        </h2>
-        <p className="mt-2 text-sm text-text-secondary">
-          {label.detail ||
-            (driver.isOnline
-              ? "Nearby requests appear below. Scan, accept or decline."
-              : "Go online when you’re ready to accept rides.")}
-        </p>
-        {!hasVehicle && driver.status === "APPROVED" ? (
-          <p className="mt-2 text-sm text-warning">
-            Add a vehicle on Documents before you can accept rides.{" "}
-            <Link href="/driver/documents" className="mc-link">
-              Add vehicle
-            </Link>
-          </p>
-        ) : null}
-        {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
-        <Button
-          className="mt-5 w-full"
-          size="lg"
-          onClick={toggleOnline}
-          disabled={driver.status !== "APPROVED"}
-          variant={driver.isOnline ? "secondary" : "primary"}
-        >
-          {driver.isOnline ? "Go offline" : "Go online"}
-        </Button>
-        {driver.status !== "APPROVED" ? (
-          <p className="mt-3 text-sm text-warning">
-            <Link href="/driver/documents" className="mc-link">
-              Continue document setup →
-            </Link>
-          </p>
-        ) : null}
-      </Card>
-
+      {/* Request cards — safe glance */}
       <div className="space-y-3">
-        <h3 className="font-display text-lg font-semibold text-ink">Incoming requests</h3>
+        <h2 className="font-display text-lg font-semibold text-ink">Requests</h2>
         {offers.map((o) => {
           const secondsLeft = Math.max(
             0,
@@ -306,40 +308,43 @@ export default function DriverHomePage() {
             lng: o.tripRequest.pickupLng,
           });
           const waze = `https://waze.com/ul?ll=${o.tripRequest.pickupLat}%2C${o.tripRequest.pickupLng}&navigate=yes`;
+          const pickupKm =
+            o.pickupMeters != null ? `${(o.pickupMeters / 1000).toFixed(1)} km away` : null;
+
           return (
-            <Card key={o.id} elevated className="border-mustard/60 bg-mustard/15 p-5 ring-2 ring-mustard/40">
+            <Card key={o.id} elevated className="border-mustard/40 p-5 ring-1 ring-mustard/30">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-display text-lg font-semibold text-ink">{o.tripRequest.dropoffAddress}</p>
-                  <p className="mt-1 text-sm text-text-secondary">From {o.tripRequest.pickupAddress}</p>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-text-secondary">Pickup</p>
+                  <p className="font-display text-lg font-semibold leading-snug text-ink">
+                    {o.tripRequest.pickupAddress}
+                  </p>
+                  <p className="mt-2 text-xs font-medium text-text-secondary">Drop-off</p>
+                  <p className="text-sm text-ink">{o.tripRequest.dropoffAddress}</p>
                 </div>
-                <div className="rounded-[14px] bg-mustard/35 px-3 py-2 text-center">
-                  <p className="font-display text-xl font-bold tabular text-ink">{secondsLeft}s</p>
-                  <p className="text-[10px] text-text-secondary">left</p>
+                <div className="shrink-0 rounded-[14px] bg-ink px-3 py-2 text-center text-paper">
+                  <p className="font-display text-xl font-bold tabular">{secondsLeft}</p>
+                  <p className="text-[10px] opacity-70">sec</p>
                 </div>
               </div>
-              <div className="mt-4 grid grid-cols-2 gap-3 rounded-[16px] bg-silver p-3 text-sm">
-                <div>
-                  <p className="text-text-muted">You keep (90%)</p>
-                  <p className="font-display text-lg font-bold tabular text-ink">
-                    {formatCurrency(o.youEarnCents)}
-                  </p>
+
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-[16px] bg-silver p-3">
+                  <p className="text-xs text-text-secondary">You earn</p>
+                  <Money cents={o.youEarnCents} size="md" />
                 </div>
-                <div>
-                  <p className="text-text-muted">Fare</p>
-                  <p className="font-display text-lg font-bold tabular text-ink">
-                    {formatCurrency(o.fareCents)}
+                <div className="rounded-[16px] bg-silver p-3">
+                  <p className="text-xs text-text-secondary">Details</p>
+                  <p className="mt-1 text-sm font-medium text-ink">
+                    {pickupKm || "Nearby"}
+                    {o.tripRequest.paymentMethod
+                      ? ` · ${paymentMethodLabel(o.tripRequest.paymentMethod)}`
+                      : ""}
                   </p>
                 </div>
               </div>
-              <p className="mt-2 text-xs text-text-muted">
-                Platform 10%: {formatCurrency(o.platformCents)}
-                {o.pickupMeters != null ? ` · ~${(o.pickupMeters / 1000).toFixed(1)} km to pickup` : ""}
-                {o.tripRequest.paymentMethod
-                  ? ` · ${paymentMethodLabel(o.tripRequest.paymentMethod)}`
-                  : ""}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
+
+              <div className="mt-3 flex flex-wrap gap-2">
                 <a href={gmaps} target="_blank" rel="noreferrer">
                   <Button size="sm" variant="secondary">
                     <Navigation className="h-4 w-4" /> Maps
@@ -351,8 +356,14 @@ export default function DriverHomePage() {
                   </Button>
                 </a>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button variant="secondary" size="lg" onClick={() => decline(o.id)} disabled={secondsLeft <= 0}>
+
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => decline(o.id)}
+                  disabled={secondsLeft <= 0}
+                >
                   Decline
                 </Button>
                 <Button size="lg" onClick={() => accept(o.id)} disabled={secondsLeft <= 0 || !!activeTrip}>
@@ -362,34 +373,26 @@ export default function DriverHomePage() {
             </Card>
           );
         })}
+
         {!offers.length ? (
-          <Card className="space-y-2 p-6 text-center">
+          <div className="rounded-[22px] border border-dashed border-border px-5 py-10 text-center">
             <p className="font-display text-base font-semibold text-ink">
               {activeTrip
                 ? "On a trip"
                 : driver.isOnline
-                  ? "Waiting for a rider"
-                  : "You’re offline"}
+                  ? "Waiting for riders"
+                  : "Go online to receive requests"}
             </p>
-            <p className="text-sm text-text-secondary">
+            <p className="mx-auto mt-2 max-w-sm text-sm text-text-secondary">
               {activeTrip
-                ? "Finish your active trip before new requests."
+                ? "Finish your active trip before new requests appear."
                 : driver.isOnline
-                  ? "No one has booked near you yet. When a rider confirms a trip that matches your car, it pops up here with Accept / Decline."
-                  : "Tap Go online above — then requests from nearby riders show in this list."}
+                  ? "When someone books near you, a request card appears here."
+                  : "One tap on the toggle above — then requests show in this list."}
             </p>
-            {driver.isOnline && !activeTrip ? (
-              <p className="text-xs text-text-muted">
-                Tip: open the rider app on another phone/tab, book a ride in Mitchells Plain, and watch this screen.
-              </p>
-            ) : null}
-          </Card>
+          </div>
         ) : null}
       </div>
-
-      <Link href="/driver/earnings" className="mc-link block text-sm">
-        View earnings →
-      </Link>
     </div>
   );
 }

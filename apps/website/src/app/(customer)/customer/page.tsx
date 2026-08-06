@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Input, Label, Skeleton } from "@/components/ui";
+import { ChevronDown } from "lucide-react";
+import { Button, Input, Label, Skeleton } from "@/components/ui";
+import { Money, StatusChip } from "@/components/ds";
 import { PlaceField, type SelectedPlace } from "@/components/cab/PlaceField";
 import { RideMap } from "@/components/cab/RideMap";
-import { formatCurrency } from "@/lib/utils";
 
 type Community = {
   id: string;
@@ -61,14 +62,13 @@ function toPlace(p: { id: string; label: string; address: string; lat: number; l
 }
 
 /**
- * L1 — Premium book CX: greeting · Home/Work/School · Places autocomplete ·
- * auto route / ETA / fare via Location Engine.
+ * DS2 — Customer book spine.
+ * Map-forward · one primary CTA · progressive disclosure for advanced options.
  */
 export default function CustomerBookPage() {
   const router = useRouter();
   const [communities, setCommunities] = useState<Community[]>([]);
   const [community, setCommunity] = useState<Community | null>(null);
-  const [upcomingLabel, setUpcomingLabel] = useState<string | null>(null);
   const [favourites, setFavourites] = useState<Favourite[]>([]);
   const [recents, setRecents] = useState<Recent[]>([]);
   const [userName, setUserName] = useState<string | null>(null);
@@ -92,6 +92,7 @@ export default function CustomerBookPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [quoting, setQuoting] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const hello = useMemo(() => greeting(), []);
   const name = firstName(userName);
 
@@ -125,8 +126,6 @@ export default function CustomerBookPage() {
           list[0] ||
           null;
         setCommunity(preferred);
-        const next = d.upcoming?.[0];
-        setUpcomingLabel(next ? `${next.name} (${next.claimLabel || next.launchStatus})` : null);
       });
 
     fetch("/api/v1/customer/favourites")
@@ -205,7 +204,6 @@ export default function CustomerBookPage() {
     [community, promoCode, rideClass, recordRecent],
   );
 
-  // Auto route preview + fare when both ends set (or class / promo changes)
   useEffect(() => {
     if (!pickup || !dropoff || !community) return;
     const t = setTimeout(() => {
@@ -214,14 +212,9 @@ export default function CustomerBookPage() {
     return () => clearTimeout(t);
   }, [pickup, dropoff, community, promoCode, rideClass, getQuote]);
 
-  function selectCommunity(c: Community) {
-    setCommunity(c);
-    setQuote(null);
-  }
-
   function applySaved(fav: Favourite | undefined) {
     if (!fav) {
-      setError(`Save this place under Places first (label it Home, Work, or School).`);
+      setError("Save this place under Places first (Home, Work, or School).");
       return;
     }
     setDropoff(toPlace(fav));
@@ -314,158 +307,138 @@ export default function CustomerBookPage() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-72 w-full" />
+        <Skeleton className="h-[52vh] w-full" />
       </div>
     );
   }
 
   const etaMin = quote ? Math.max(1, Math.round(quote.durationSeconds / 60)) : null;
   const bias = { lat: community.centerLat, lng: community.centerLng };
+  const canBook = Boolean(quote) && !quoting && !loading;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-sm text-text-secondary">
-          {hello}
-          {name ? `, ${name}` : ""}
-        </p>
-        <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Where are we taking you today?
-        </h2>
+    <div className="-mx-4 flex min-h-[calc(100dvh-8rem)] flex-col sm:-mx-0">
+      {/* Map is the product */}
+      <div className="relative min-h-[42vh] flex-1 overflow-hidden sm:min-h-[48vh] sm:rounded-[24px]">
+        <RideMap
+          pickup={pickup}
+          dropoff={dropoff}
+          path={quote?.path}
+          height={420}
+          className="h-full min-h-[42vh] rounded-none sm:min-h-[48vh] sm:rounded-[24px]"
+        />
+        <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-paper/90 to-transparent px-4 pb-10 pt-3 sm:px-5 sm:pt-4">
+          <p className="pointer-events-auto text-sm text-text-secondary">
+            {hello}
+            {name ? `, ${name}` : ""}
+          </p>
+          <h1 className="pointer-events-auto mt-0.5 font-display text-2xl font-semibold tracking-tight text-ink">
+            Where to?
+          </h1>
+        </div>
+      </div>
+
+      {/* Bottom sheet — one job */}
+      <div className="relative z-10 -mt-6 rounded-t-[28px] bg-paper px-4 pb-6 pt-5 shadow-[0_-12px_40px_rgba(17,17,17,0.08)] sm:mt-4 sm:rounded-[22px] sm:shadow-[0_8px_30px_rgba(17,17,17,0.06)]">
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border sm:hidden" />
+
         {communities.length > 1 ? (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mb-3 flex flex-wrap gap-2">
             {communities.map((c) => (
               <button
                 key={c.id}
                 type="button"
-                onClick={() => selectCommunity(c)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  community?.id === c.id
-                    ? "bg-mustard text-ink"
-                    : "bg-silver text-text-secondary hover:text-ink"
+                onClick={() => {
+                  setCommunity(c);
+                  setQuote(null);
+                }}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  community?.id === c.id ? "bg-mustard text-ink" : "bg-silver text-text-secondary"
                 }`}
               >
                 {c.name}
-                {c.isPilot ? " · pilot" : ""}
               </button>
             ))}
           </div>
         ) : (
-          <p className="mt-1 text-sm text-text-secondary">
-            {community?.claimLabel || community?.name}
-          </p>
+          <StatusChip tone="neutral" className="mb-3">
+            {community.claimLabel || community.name}
+          </StatusChip>
         )}
-        {upcomingLabel ? (
-          <p className="mt-2 text-xs text-text-muted">Next area on the ladder: {upcomingLabel}</p>
-        ) : null}
-      </div>
 
-      <RideMap
-        pickup={pickup}
-        dropoff={dropoff}
-        path={quote?.path}
-        height={260}
-        className="rounded-[24px]"
-      />
-
-      <Card elevated className="space-y-4 p-5 sm:p-6">
-        {/* Quick destinations */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="mb-3 grid grid-cols-3 gap-2">
           {[
-            { key: "home", emoji: "Home", fav: home, missing: !home },
-            { key: "work", emoji: "Work", fav: work, missing: !work },
-            { key: "school", emoji: "School", fav: school, missing: !school },
+            { key: "home", label: "Home", fav: home },
+            { key: "work", label: "Work", fav: work },
+            { key: "school", label: "School", fav: school },
           ].map((chip) => (
             <button
               key={chip.key}
               type="button"
               onClick={() => applySaved(chip.fav)}
-              className={`rounded-2xl px-2 py-3 text-center text-sm font-semibold transition ${
-                chip.missing
-                  ? "border border-dashed border-border bg-silver/40 text-text-muted"
-                  : "bg-silver text-ink hover:bg-mustard/40"
+              className={`rounded-[16px] py-3 text-center text-sm font-medium transition active:scale-[0.98] ${
+                chip.fav ? "bg-silver text-ink hover:bg-mustard/35" : "border border-dashed border-border text-text-muted"
               }`}
             >
-              {chip.emoji}
+              {chip.label}
             </button>
           ))}
         </div>
-        <p className="text-center text-[11px] text-text-muted">
-          Set Home, Work & School in{" "}
-          <a href="/customer/favourites" className="mc-link">
-            Places
-          </a>
-        </p>
 
-        <div>
-          <div className="mb-1 flex items-center justify-between">
-            <Label>Pickup</Label>
-            <button
-              type="button"
-              className="text-xs font-semibold text-map-blue"
-              onClick={useCurrentLocation}
-              disabled={loading}
-            >
-              Current location
-            </button>
-          </div>
-          <PlaceField
-            value={pickup}
-            onChange={setPickup}
-            placeholder="Pickup address…"
-            bias={bias}
-            shortcuts={shortcuts}
-          />
-        </div>
-
-        <div>
-          <Label>Destination</Label>
-          <div className="mt-1">
+        <div className="space-y-3">
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <Label>Pickup</Label>
+              <button
+                type="button"
+                className="text-xs font-medium text-ink underline-offset-2 hover:underline"
+                onClick={useCurrentLocation}
+                disabled={loading}
+              >
+                Use current location
+              </button>
+            </div>
             <PlaceField
-              value={dropoff}
-              onChange={setDropoff}
-              placeholder="Search destination…"
+              value={pickup}
+              onChange={setPickup}
+              placeholder="Pickup address…"
               bias={bias}
               shortcuts={shortcuts}
-              autoFocus
             />
+          </div>
+          <div>
+            <Label>Destination</Label>
+            <div className="mt-1">
+              <PlaceField
+                value={dropoff}
+                onChange={setDropoff}
+                placeholder="Where are you going?"
+                bias={bias}
+                shortcuts={shortcuts}
+                autoFocus
+              />
+            </div>
           </div>
         </div>
 
-        {rideClasses.length > 0 ? (
-          <div>
-            <Label>Vehicle</Label>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              {rideClasses.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setRideClass(c.id)}
-                  className={`rounded-[16px] border px-3 py-3 text-left transition ${
-                    rideClass === c.id
-                      ? "border-mustard bg-mustard/30 text-ink"
-                      : "border-border text-text-secondary hover:bg-silver"
-                  }`}
-                >
-                  <span className="block text-sm font-semibold text-ink">{c.label}</span>
-                  <span className="mt-0.5 block text-xs text-text-muted">{c.description}</span>
-                </button>
-              ))}
-            </div>
+        {rideClasses.length > 1 ? (
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {rideClasses.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setRideClass(c.id)}
+                className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition ${
+                  rideClass === c.id ? "bg-ink text-paper" : "bg-silver text-text-secondary"
+                }`}
+              >
+                {c.shortLabel || c.label}
+              </button>
+            ))}
           </div>
         ) : null}
 
-        <div>
-          <Label>Promo code</Label>
-          <Input
-            className="mt-1"
-            value={promoCode}
-            onChange={(e) => setPromoCode(e.target.value)}
-            placeholder="PLAIN10"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2">
           {(["CASH", "CARD"] as const).map((m) => (
             <button
               key={m}
@@ -473,8 +446,8 @@ export default function CustomerBookPage() {
               onClick={() => setPaymentMethod(m)}
               className={`rounded-[16px] border px-3 py-3 text-sm font-medium transition ${
                 paymentMethod === m
-                  ? "border-mustard bg-mustard/30 text-ink"
-                  : "border-border text-text-secondary hover:bg-silver"
+                  ? "border-mustard bg-mustard/25 text-ink"
+                  : "border-border text-text-secondary"
               }`}
             >
               {m === "CASH" ? "Cash" : "Card"}
@@ -482,67 +455,78 @@ export default function CustomerBookPage() {
           ))}
         </div>
 
-        {parentBookingEnabled ? (
-          <div className="space-y-3 rounded-[18px] border border-border p-4">
-            <label className="flex items-center gap-2 text-sm font-medium text-ink">
-              <input
-                type="checkbox"
-                checked={bookForOther}
-                onChange={(e) => setBookForOther(e.target.checked)}
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          className="mt-3 flex w-full items-center justify-center gap-1 text-sm text-text-secondary"
+        >
+          More options
+          <ChevronDown className={`h-4 w-4 transition ${moreOpen ? "rotate-180" : ""}`} />
+        </button>
+
+        {moreOpen ? (
+          <div className="mt-3 space-y-3 border-t border-border pt-3">
+            <div>
+              <Label>Promo code</Label>
+              <Input
+                className="mt-1"
+                value={promoCode}
+                onChange={(e) => setPromoCode(e.target.value)}
+                placeholder="Optional"
               />
-              Book for someone else (SafeJourney™)
-            </label>
-            {bookForOther ? (
-              <>
-                <div>
-                  <Label>Passenger name</Label>
-                  <Input
-                    className="mt-1"
-                    value={passengerName}
-                    onChange={(e) => setPassengerName(e.target.value)}
-                    placeholder="Who is riding?"
-                  />
-                </div>
-                <label className="flex items-center gap-2 text-sm text-text-secondary">
+            </div>
+            {parentBookingEnabled ? (
+              <div className="space-y-3 rounded-[18px] bg-silver/80 p-4">
+                <label className="flex items-center gap-2 text-sm font-medium text-ink">
                   <input
                     type="checkbox"
-                    checked={passengerIsChild}
-                    onChange={(e) => setPassengerIsChild(e.target.checked)}
+                    checked={bookForOther}
+                    onChange={(e) => setBookForOther(e.target.checked)}
                   />
-                  Passenger is a child
+                  Book for someone else (SafeJourney™)
                 </label>
-              </>
+                {bookForOther ? (
+                  <>
+                    <Input
+                      value={passengerName}
+                      onChange={(e) => setPassengerName(e.target.value)}
+                      placeholder="Passenger name"
+                    />
+                    <label className="flex items-center gap-2 text-sm text-text-secondary">
+                      <input
+                        type="checkbox"
+                        checked={passengerIsChild}
+                        onChange={(e) => setPassengerIsChild(e.target.checked)}
+                      />
+                      Passenger is a child
+                    </label>
+                  </>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}
 
-        {quoting ? (
-          <p className="text-sm text-text-muted">Getting route & fare…</p>
-        ) : null}
+        {quoting ? <p className="mt-3 text-sm text-text-muted">Getting fare…</p> : null}
 
         {quote ? (
-          <div className="rounded-[18px] bg-silver p-4">
-            <p className="font-display text-2xl font-bold tabular text-ink">
-              {formatCurrency(quote.estimatedFareCents)}
+          <div className="mt-4 flex items-end justify-between gap-3 rounded-[18px] bg-silver px-4 py-4">
+            <div>
+              <p className="text-xs font-medium text-text-secondary">Estimated fare</p>
+              <Money cents={quote.estimatedFareCents} size="lg" />
+            </div>
+            <p className="pb-1 text-sm text-text-secondary">
+              {(quote.distanceMeters / 1000).toFixed(1)} km · ~{etaMin} min
             </p>
-            <p className="mt-1 text-sm text-text-secondary">
-              {(quote.distanceMeters / 1000).toFixed(1)} km · ~{etaMin} min ETA
-            </p>
-            <p className="mt-1 text-xs text-text-muted">Route preview on the map · fare before you confirm</p>
           </div>
         ) : null}
 
-        {error ? <p className="text-sm text-danger">{error}</p> : null}
+        {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
 
-        <Button
-          size="lg"
-          className="w-full"
-          onClick={requestRide}
-          disabled={loading || !quote || quoting}
-        >
-          {loading ? "Requesting…" : "Confirm ride"}
+        <Button size="lg" className="mt-4 w-full" onClick={requestRide} disabled={!canBook}>
+          {loading ? "Requesting…" : quote ? "Confirm ride" : "Enter destination"}
         </Button>
-      </Card>
+      </div>
     </div>
   );
 }

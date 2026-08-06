@@ -17,10 +17,11 @@ Implementation proceeds only via authorised packages (Year-1 Build Plan + Archit
 | Year-1 Build Plan (doc 11) | 2026-08-02 |
 | Platform Architecture Upgrade (doc 12) + Journey Engine | 2026-08-02 |
 | Product & Architecture Directive (doc 13) | 2026-08-02 — **approved** (`1` / APPROVE DIRECTIVE) |
+| DS2 Mobility Product Design | 2026-08-06 — **approved** (`APPROVE DS2`) |
 
-**Next:** Set PayFast merchant keys on Vercel ([PF-PAYFAST-LAUNCH.md](./operating-system/PF-PAYFAST-LAUNCH.md)), or founder-directed Y1-A / graduate Athlone / new READY.
+**Next:** DS2 slices — Customer book spine → Driver cockpit → Dispatch → Admin. PayFast host cutover when ready ([PF-PAYFAST-LAUNCH.md](./operating-system/PF-PAYFAST-LAUNCH.md)).
 
-**G1–G3 + P1–P5 + B1–B8 + A0–A5 + F1 + I1 + SJ1 + X1–X3 + Y1A + L1 + R1 + D1 complete. Directive approved.**  
+**G1–G3 + P1–P5 + B1–B8 + A0–A5 + F1 + I1 + SJ1 + X1–X3 + Y1A + L1 + R1 + D1 + DS2 complete.**  
 
 **PayFast launch:** working public host may still be the legacy Vercel alias `https://tammyshop-six.vercel.app` until Deployment Protection is cleared on `https://mitchellscab.vercel.app`. Prefer documenting both: **current public URL** vs **target brand URL**. `payments.productionSafe: true` (sandbox). Smoke-test card pay; later `PAYFAST_SANDBOX=false` for live money. See [PF-FINISH-CHECKLIST.md](./operating-system/PF-FINISH-CHECKLIST.md).
 
@@ -76,6 +77,7 @@ Implementation proceeds only via authorised packages (Year-1 Build Plan + Archit
 | L1 Location Engine | [L1-LOCATION-ENGINE.md](./operating-system/L1-LOCATION-ENGINE.md) |
 | R1 Ride classes | [R1-RIDE-CLASSES.md](./operating-system/R1-RIDE-CLASSES.md) |
 | D1 Driver profile | [D1-DRIVER-PROFILE.md](./operating-system/D1-DRIVER-PROFILE.md) |
+| DS2 Mobility product design | [DS2-MOBILITY-PRODUCT-DESIGN.md](./operating-system/DS2-MOBILITY-PRODUCT-DESIGN.md) |
 | Y1A Ride demo day | [Y1A-RIDE-DEMO-DAY.md](./operating-system/Y1A-RIDE-DEMO-DAY.md) |
 | G3 Brand asset intake | [G3-BRAND-ASSET-INTAKE.md](./operating-system/G3-BRAND-ASSET-INTAKE.md) |
 | X1 Multi-community | [X1-MULTI-COMMUNITY.md](./operating-system/X1-MULTI-COMMUNITY.md) |
